@@ -1,0 +1,22 @@
+node_modules/
+.next/
+dist/
+.env
+.env.*
+!.env.example
+data/raw/
+
+# Dependencies, build output & local artifacts
+.venv/
+venv/
+__pycache__/
+*.pyc
+build/
+coverage/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+.DS_Store

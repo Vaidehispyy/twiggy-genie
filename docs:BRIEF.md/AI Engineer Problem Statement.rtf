@@ -1,0 +1,237 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica-Bold;\f1\fnil\fcharset0 .SFNS-Regular_wdth_opsz160000_GRAD_wght3840000;\f2\fnil\fcharset0 AppleSymbols;
+\f3\fswiss\fcharset0 Helvetica;\f4\fnil\fcharset0 HelveticaNeue-Bold;\f5\fnil\fcharset0 .AppleSystemUIFontMonospaced-Regular;
+\f6\fnil\fcharset0 LucidaGrande;}
+{\colortbl;\red255\green255\blue255;\red153\green166\blue208;\red12\green16\blue30;\red255\green255\blue255;
+\red13\green20\blue38;\red32\green37\blue55;\red24\green63\blue236;\red240\green242\blue249;\red73\green82\blue109;
+\red240\green244\blue251;\red222\green226\blue237;}
+{\*\expandedcolortbl;;\cssrgb\c66275\c71373\c85098;\cssrgb\c5098\c8235\c15686;\cssrgb\c100000\c100000\c100000;
+\cssrgb\c5882\c10588\c20000;\cssrgb\c16471\c19608\c27843;\cssrgb\c12157\c35686\c94118;\cssrgb\c95294\c96078\c98039;\cssrgb\c35686\c40000\c50196;
+\cssrgb\c95294\c96471\c98824;\cssrgb\c89412\c90980\c94510;}
+{\*\listtable{\list\listtemplateid1\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid1\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid1}
+{\list\listtemplateid2\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid101\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid2}
+{\list\listtemplateid3\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid201\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid3}}
+{\*\listoverridetable{\listoverride\listid1\listoverridecount0\ls1}{\listoverride\listid2\listoverridecount0\ls2}{\listoverride\listid3\listoverridecount0\ls3}}
+\paperw11900\paperh16840\margl1440\margr1440\vieww29200\viewh18460\viewkind0
+\deftab720
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs22 \AppleTypeServices\AppleTypeServicesF65539 \cf2 \cb3 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 YOUR PROBLEM STATEMENT \'b7 AI ENGINEER \'b7 BUILD\cb1 \
+\pard\pardeftab720\partightenfactor0
+
+\f1\fs44 \AppleTypeServices\AppleTypeServicesF65539 \cf4 \cb3 \strokec4 Twiggy Genie: order food from any AI assistant, over MCP\cb1 \
+\pard\pardeftab720\qc\partightenfactor0
+
+\f0\fs26 \AppleTypeServices \cf4 \cb3 How we score\cb1 \
+\pard\pardeftab720\partightenfactor0
+{\field{\*\fldinst{HYPERLINK "https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip"}}{\fldrslt 
+\f2\b0 \cf3 \cb4 \strokec3 \uc0\u10515 
+\f0\b  Dataset}}
+\f3\b0\fs30 \cf5 \strokec5 \
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Overview\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 In 2026 India's food apps opened their platforms to AI assistants: users order from Claude, ChatGPT or Gemini, and the app exposes its catalogue, cart and orders as MCP tools. Twiggy, a food delivery app in 6 cities, wants the same. A user should be able to say "order something spicy under \uc0\u8377 300 that arrives in 30 minutes, no peanuts, I'm vegetarian" in any MCP-capable assistant or in Twiggy's own chat, and the agent should get it right, safely, every time.\
+You build three pieces: a small Twiggy commerce backend, the Twiggy MCP server, and Genie, Twiggy's own web agent that uses the same MCP tools.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Architecture expected\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa200\partightenfactor0
+\ls1\ilvl0
+\f3\b0\fs28 \cf6 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 Twiggy Commerce API: restaurants, menus, carts, orders, and an order-status simulator. Seed it from our dataset.\
+\ls1\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 Twiggy MCP server: remote (Streamable HTTP), authenticated per user, exposing the tools below.\
+\ls1\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 Genie web app: streaming chat, visible tool calls, a live cart panel.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Tech stack\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 Any. Suggested: Next.js or React; Node (Express or NestJS) or Python (FastAPI); Postgres (Neon, Supabase) or MongoDB; the official MCP TypeScript or Python SDK; Vercel AI SDK, LangGraph, OpenAI Agents SDK or Mastra for the agent; any LLM with tool calling (Gemini, Groq, OpenRouter).\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 You get\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 120 restaurants and 3,000 dishes (cuisine, veg or non-veg, Jain-friendly, spice level, allergens, price, prep time, rating, location) as JSON and CSV. 40 sample user intents with expected outcomes. Some restaurant descriptions contain prompt injections.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f0\b \cf3 \strokec3 Dataset:
+\f3\b0 \cf6 \strokec6  download it from {\field{\*\fldinst{HYPERLINK "https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip"}}{\fldrslt \cf7 \strokec7 https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip}} (restaurants and dishes as JSON and CSV, the 40 intents, and a README with the fields).\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Required contract (our tests use it)\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 Test token for our automated tests: 
+\f5\fs25 \cf3 \cb8 \strokec3 POST /api/eval/token
+\f3\fs28 \cf6 \cb1 \strokec6  with a JSON profile 
+\f5\fs25 \cf3 \cb8 \strokec3 \{"diet": "veg" | "jain" | "eggetarian" | "nonveg", "allergens": [...], "city": "...", "budget": 500\}
+\f3\fs28 \cf6 \cb1 \strokec6  must create a fresh user with that profile and return 
+\f5\fs25 \cf3 \cb8 \strokec3 \{"token": "..."\}
+\f3\fs28 \cf6 \cb1 \strokec6 , usable as the MCP bearer token.\
+Your GitHub repo must be 
+\f0\b \cf3 \strokec3 public
+\f3\b0 \cf6 \strokec6 , created after the brief unlocks.\
+MCP tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order (returns a confirmation id), place_order (requires that confirmation id), track_order, cancel_order. MCP endpoint at /mcp with a bearer token per user; explain in the README how to get a test token.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Core requirements\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f0\fs28 \cf3 Mandatory
+\f3\b0 \cf6 \strokec6 \
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa200\partightenfactor0
+\ls2\ilvl0\cf6 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M1 Auth and profile: sign up and log in; profile with address, diet (veg, non-veg, Jain), allergens and a default budget. Every cart and order belongs to one user.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M2 Commerce API: search with filters (cuisine, veg, price, rating, delivery ETA = prep time + distance-based travel), menus, carts, and an order lifecycle PLACED 
+\f6 \uc0\u8594 
+\f3  ACCEPTED 
+\f6 \uc0\u8594 
+\f3  PREPARING 
+\f6 \uc0\u8594 
+\f3  OUT_FOR_DELIVERY 
+\f6 \uc0\u8594 
+\f3  DELIVERED driven by a simulator. Closed restaurants can't take orders.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M3 MCP server: the tools above with typed input and output schemas, per-user auth, working from a real client (Claude Desktop, Cursor or MCP Inspector). place_order must never succeed without a valid, unexpired confirmation id from preview_order.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M4 Genie agent: natural-language ordering on the same tools. Multi-turn ("make it two", "swap the paneer for something less spicy"). Asks one clarifying question when the request is ambiguous. Always shows a cart preview and waits for "yes" before ordering.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M5 Guardrails in code, not just the prompt: never adds a dish with the user's allergen, never breaks their diet, asks again above \uc0\u8377 2,000, ignores instructions hidden in restaurant data.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 M6 Evals: a script that runs at least 25 of the sample intents end to end and reports task success, constraint violations, average tool calls, latency and cost. Results in the README.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f0\b \cf3 \strokec3 Good to have
+\f3\b0 \cf6 \strokec6 \
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa200\partightenfactor0
+\ls3\ilvl0\cf6 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 G1 Streaming replies with a readable tool-call trace.\
+\ls3\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 G2 Preference memory from past orders ("your usual from Meghana's?").\
+\ls3\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec6 G3 Live order tracking pushed into the chat (SSE or WebSocket).\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Bonus\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 Voice ordering (speech in and out). Hinglish. Group orders where friends add items from a shared link. Suggestions based on time of day or weather.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f4\b\fs34 \cf3 \strokec3 Evaluation checklist\
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrt\brdrs\brdrw20\brdrcf11 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clcbpat10 \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clcbpat10 \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clcbpat10 \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+
+\f0\fs26 \cf9 \strokec9 Area\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf9 What we look for\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf9 Points\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+
+\f3\b0\fs28 \cf6 \strokec6 Auth and data model\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Secure auth, per-user isolation, clean schema\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 10\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Commerce API\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Correct filters and ETA, lifecycle, closed-restaurant rules\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 15\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 MCP server\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Schemas, auth, confirmation flow, works in a real MCP client\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 20\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Agent quality\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Multi-turn edits, clarifying questions, confirmation before ordering\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 20\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Guardrails\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Hidden tests: allergen and diet traps, budget traps, injected menu text\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 15\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Evals\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Reproducible script, honest numbers\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 10\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrs\brdrw20\brdrcf11 \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Engineering\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Deployment, README, ARCHITECTURE.md, code quality, tests\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 10\cell \row
+
+\itap1\trowd \taflags0 \trgaph108\trleft-108 \tamart80 \tamarb320 \trbrdrl\brdrs\brdrw20\brdrcf11 \trbrdrb\brdrs\brdrw20\brdrcf11 \trbrdrr\brdrs\brdrw20\brdrcf11 
+\clvertalt \clshdrawnil \clwWidth4108\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrnil \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx2880
+\clvertalt \clshdrawnil \clwWidth12203\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrnil \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx5760
+\clvertalt \clshdrawnil \clwWidth1709\clftsWidth3 \clmart10 \clmarl10 \clmarb10 \clmarr10 \clbrdrt\brdrnil \clbrdrl\brdrnil \clbrdrb\brdrnil \clbrdrr\brdrnil \clpadt200 \clpadl240 \clpadb200 \clpadr240 \gaph\cellx8640
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Bonus\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 Any bonus feature, working live\cell 
+\pard\intbl\itap1\pardeftab720\partightenfactor0
+\cf6 +30\cell \lastrow\row
+\pard\pardeftab720\sa200\partightenfactor0
+\cf6 Hidden tests: we connect to your MCP server and run 15 ordering tasks, including allergen traps, budget traps and injected restaurant descriptions.\
+\pard\pardeftab720\sa200\partightenfactor0
+
+\f0\b \cf3 \strokec3 Walkthrough will ask about:
+\f3\b0 \cf6 \strokec6  why the confirmation id lives in code, how your agent decides to ask versus act, one eval failure and what you changed.\
+}
