@@ -30,6 +30,7 @@ interface ChatMessage {
   toolEvents: ToolEvent[];
   retryLabel?: string;
   streaming?: boolean;
+  searchFollowUpFailed?: boolean;
   error?: boolean;
 }
 
@@ -77,6 +78,13 @@ function DishChoices({ search, disabled, onAdd }: {
 }
 
 export default function HomePage() {
+  // A new component owns each session. Late reads and streams can only update
+  // the old instance, never the next account in this tab.
+  const [session, setSession] = useState(0);
+  return <AccountSession key={session} onLogout={() => setSession(value => value + 1)} />;
+}
+
+function AccountSession({ onLogout }: { onLogout: () => void }) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthState, setHealthState] = useState<ServiceAvailability>("checking");
   const [checkingHealth, setCheckingHealth] = useState(true);
@@ -311,22 +319,7 @@ export default function HomePage() {
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
     }
-    setToken(null);
-    ++cartRequest.current;
-    setChatPreview(null);
-    setEditCandidates([]);
-    setBudgetPrompt(null);
-    sessionIdRef.current = "";
-    setSearchTurnId(null);
-    setSending(false);
-    setUser(null);
-    setCart(null);
-    setMobileCartOpen(false);
-    setCartHighlight(null);
-    setPreview(null);
-    setTracking(null);
-    setOrders([]);
-    setMessages([]);
+    onLogout();
   }
 
   async function sendMessage(text: string) {
@@ -384,6 +377,7 @@ export default function HomePage() {
                 ? {
                     ...m,
                     text: result.reply,
+                    searchFollowUpFailed: result.searchFollowUpFailed,
                     retryLabel: result.pendingClarification?.retryLabel,
                     // Keep the ordered records already shown, even if final wording differs.
                     toolEvents: searchEvent ? m.toolEvents : result.toolEvents,
@@ -416,8 +410,9 @@ export default function HomePage() {
         : "Genie couldn’t finish this request. Please try again in a moment.";
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === assistantMsgId
-            ? { ...m, text: searchEvent ? "" : msg, streaming: false, error: !searchEvent }
+            m.id === assistantMsgId
+              ? { ...m, text: searchEvent ? "" : msg, streaming: false, error: !searchEvent,
+                  searchFollowUpFailed: Boolean(searchEvent?.search?.choices.length) }
             : m,
         ),
       );
@@ -696,6 +691,9 @@ export default function HomePage() {
                       <p role={msg.error || last?.outcome === "error" ? "alert" : undefined}>{msg.text}{msg.streaming ? <span className="cursor" /> : null}</p>
                     ) : msg.streaming ? (
                       <p className="muted-sm">Thinking...</p>
+                    ) : null}
+                    {search?.choices.length && msg.searchFollowUpFailed ? (
+                      <span role="alert" className="muted-sm">The follow-up reply was interrupted. You can still choose a dish above.</span>
                     ) : null}
                   </div>
 

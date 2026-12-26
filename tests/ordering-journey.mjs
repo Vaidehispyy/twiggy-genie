@@ -302,7 +302,9 @@ async function budgetCheckout(page) {
     assert.deepEqual(values, [total, limit, 750, count]);
     if (total) {
       assert.equal(await panel.locator(".cart-totals strong").innerText(), `₹${total}`);
-      assert.ok((await panel.locator(".order-limit").innerText()).includes(`Order limit ₹${limit}`));
+      const exclusive = step === "First add" || step === "Rejected add";
+      assert.equal(cart.budgetExclusive, exclusive);
+      assert.equal(await panel.locator(".order-limit b").innerText(), `${exclusive ? "under " : ""}₹${limit}`);
     }
     return { cart, orders };
   }
@@ -330,6 +332,7 @@ async function budgetCheckout(page) {
     const response = page.waitForResponse(r => r.url().endsWith("/api/orders/preview") && r.request().method() === "POST");
     await button("Preview Order").click();
     const { preview } = await (await response).json();
+    assert.ok(preview.confirmationId && Date.parse(preview.expiresAt) > Date.now());
     assert.equal(preview.cartRevision, cart.revision);
     assert.equal(preview.totalPaise, cart.subtotalPaise);
     const lines = items => items.map(i => [i.dishId, i.name, i.quantity, i.unitPricePaise, i.lineTotalPaise]);
@@ -387,7 +390,7 @@ async function budgetCheckout(page) {
   const { tracking } = await read(page, `orders/${order.orderId}/track`);
   assert.equal(tracking.orderId, order.orderId);
   assert.equal(tracking.totalRupees, order.totalRupees);
-  console.log("Tracking", tracking.orderId, tracking.status, tracking.totalRupees);
+  console.log("Tracking", tracking.status, tracking.totalRupees);
   await record("Track", 0, null, 1);
 }
 
@@ -412,6 +415,12 @@ async function purchase(page, simulated = false) {
   assert.equal((await read(page, "orders")).orders.length, 0);
   const result = await send(page, simulated ? meal.replace("food", "food to order") : meal);
   const first = await checkMenu(page, result);
+  if (simulated) {
+    const alerts = page.locator(".chat-messages [role=alert]");
+    assert.equal(await alerts.count(), 1);
+    assert.match(await alerts.innerText(), /follow-up/);
+    assert.equal((await read(page, "cart")).cart.itemCount, 0);
+  }
   const added = await send(page, "Add the first one.");
   assert.deepEqual(added.toolEvents.map(e => e.toolName), ["add_to_cart"]);
   const { cart } = await read(page, "cart");

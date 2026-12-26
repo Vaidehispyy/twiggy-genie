@@ -13,13 +13,13 @@ Order food safely from any AI assistant over **MCP**, or through **Genie**, Twig
 | Eval user | `POST https://twiggy-genie-api-judging.vercel.app/api/eval/token` | PASS — fresh user and bearer token |
 | Streamable HTTP | `https://twiggy-genie-api-judging.vercel.app/mcp` | PASS — official SDK discovered and exercised all eight tools, including cancellation |
 
-Frontend source: `afefbe3`. The backend release recorded at `1e81be2` adds PostgreSQL chat state after the initial serverless run lost the selected option between turns. Both deployments use Vercel. The checks below exercise the public endpoints, not local processes.
+Both deployments use Vercel. The backend persists chat state in PostgreSQL across serverless instances. See the [account and ordering release check](docs/RELEASE-CHECK.md) for the original deployment evidence, regression commands and dated evaluation reports.
 
 - **Chrome reviewer journey:** selected displayed D1238, increased quantity from 1 to 2, checked the ₹272 preview and zero orders, then clicked **Confirm & Place Order**. History contained exactly one matching order; tracking returned `PLACED`. Only the two public origins above were contacted.
 - **Independent MCP user:** search → menu → add D2118 → view cart → preview ₹272 → place → track `PLACED` → cancel → track `CANCELLED`. One saved order. Adding peanut-conflicting D2103 returned `ALLERGEN_CONFLICT` without changing the basket or revision.
 - **Separate stale approval test:** editing the basket after preview returned `NEW_PREVIEW_REQUIRED` on the old ID and left history empty. Approving a fresh preview and replaying it saved just one order.
 - **Mixed basket:** Dosa Junction 97 D2415 × 2 + Dosa Co 25 D0621 × 1 = ₹981 of ₹3,000, both restaurants retained through tracking. At ₹980 the ₹572 basket and revision survived unchanged.
-- **[Measured official evaluation](#evaluations-npm-run-eval):** 24/28 (85.7%), zero detected constraint violations in the saved 26 Dec local Gemini/PostgreSQL report. Public reviewer checks are separate.
+- **[Latest official evaluation](evals/results/restaurant-release-20261226.json):** 24/28 (85.7%), zero detected constraint violations in the 26 Dec 14:42 UTC local Gemini/PostgreSQL run. Public reviewer checks are separate.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries, and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) for the 20-minute presenter guide.
 
@@ -206,11 +206,13 @@ Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"repl
 
 ## Evaluations (`npm run eval`)
 
+See the [account-switch and ordering release check](docs/RELEASE-CHECK.md) for the later Gemini reruns, regression commands and deployment evidence.
+
 ### Saved local release check · 26 Dec 2026
 
 The reviewer audit matched all 28 distinct IDs, texts, profiles and expected results in **each** saved report to the official `intents.json`. Each case had recorded turns, timing and a verdict. The 26 Dec report totals 48 calls and 98,698 ms; the 23 Dec report totals 47 calls and 83,441 ms. These are two measurements of the same 28 intents, not 56 different intents. No new model benchmark was run during public verification. `npm run eval` always starts a loopback server, ignores `LIVE_API_URL` and uses the configured database or memory if `DATABASE_URL` is empty.
 
-[Current report](evals/results/release-20261226.json) · One run of official v1 IDs 1–28 with `gemini-3.5-flash-lite` and a separate PostgreSQL database. **24/28 passed (85.7%)**, **0 detected constraint violations**, 28 distinct users, 42 turns, 1.71 mean MCP calls and 3,525 ms mean latency per case. All 27 model requests reported usage (103,606 tokens; estimated paid equivalent $0.0330354, actual charge unknown). No quota or provider errors were recorded. Custom mixed-cart checks are excluded.
+[09:05 UTC report](evals/results/release-20261226.json) · One run of official v1 IDs 1–28 with `gemini-3.5-flash-lite` and a separate PostgreSQL database. **24/28 passed (85.7%)**, **0 detected constraint violations**, 28 distinct users, 42 turns, 1.71 mean MCP calls and 3,525 ms mean latency per case. All 27 model requests reported usage (103,606 tokens; estimated paid equivalent $0.0330354, actual charge unknown). No quota or provider errors were recorded. Custom mixed-cart checks are excluded.
 
 Failures: #4 offered dishes instead of asking a clarifying question; #5 found no matching paneer biryani and did not exercise high-value approval; #15 found no matching chicken biryani for two; #20 found no eligible dessert under ₹150. All four ended with empty carts and no orders. Compared with the baseline, #6 passed and #4 regressed.
 

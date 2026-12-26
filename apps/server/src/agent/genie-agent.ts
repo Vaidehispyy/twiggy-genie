@@ -18,6 +18,7 @@ import {
 
 export interface AgentChatResult {
   reply: string;
+  searchFollowUpFailed?: boolean;
   toolEvents: ToolEvent[];
   cart: Record<string, unknown> | null;
   lastOrder: Record<string, unknown> | null;
@@ -223,6 +224,12 @@ export class GenieAgent {
     const originalSearch = session.activeSearch;
     const biryani = message.match(/\b(chicken|paneer|mutton|veg)\s+biryanis?\b/i);
     const namedMenu = message.trim().match(/^find ([\w ()-]+?) from ([\w &'-]+?)[.!]?$/i);
+    // A request for a restaurant's recommendations isn't permission to
+    // substitute a different restaurant or add an unspecified dish.
+    const restaurantOnly = message.trim().match(
+      /^(?:please\s+)?(?:order|show me (?:options|dishes)|recommend something) from ([\w &'-]+?)(?:,\s*(?:whatever|anything|something) they recommend)?[.!?]?$/i,
+    );
+    const requestedRestaurant = namedMenu?.[2] ?? restaurantOnly?.[1];
     const requestedDish = namedMenu ? namedMenu[1].toLowerCase() : biryani ? `${biryani[1].toLowerCase()} biryani` : undefined;
     // Explicit user wording survives a planner that omits an exclusion or rounds a limit.
     const excluded = Array.from(message.matchAll(
@@ -254,6 +261,16 @@ export class GenieAgent {
     // Only the question immediately preceding this answer can authorize checkout.
     if (!approvedPreview) session.pendingCheckout = null;
 
+    // A bare recommendation has no actionable preference. Don't let the
+    // planner invent one; later turns may already have a menu to refer to.
+    if (turnNumber === 1 &&
+        /^(?:please\s+)?(?:(?:find|suggest|recommend|show|get)(?:\s+me)?\s+)?(?:anything|something)(?:\s+(?:good|nice|tasty|delicious|yummy))?(?:\s+to eat)?[.!?]*$/i.test(message.trim())) {
+      const reply = "What dish, cuisine or flavour would you like?";
+      session.pendingClarification = { kind: "general", question: reply, createdAt: new Date().toISOString() };
+      session.history.push({ role: "user", text: message }, { role: "assistant", text: reply });
+      return this.buildResponse(reply, [], null, null, session);
+    }
+
     params.onStage?.("mcp.connect");
     const transport = new StreamableHTTPClientTransport(new URL(this.cfg.mcpServerUrl), {
       requestInit: {
@@ -277,6 +294,7 @@ export class GenieAgent {
       const turnResults: PlannerStepInput["turnResults"] = [];
 
       let finalReply = "I couldn't complete that request right now. Please try again.";
+      let searchFollowUpFailed = false;
       const question = session.pendingClarification;
       const editing = question?.kind === "disambiguate_edit";
       if (userSaidYes && (editing || question?.kind === "general" || question?.kind === "confirm_dish_selection")) {
@@ -307,7 +325,7 @@ export class GenieAgent {
         session.rejectedAdd = null;
         session.pendingClarification = null;
         direct = { name: "view_cart", args: {} };
-      } else if (namedMenu) {
+      } else if (requestedRestaurant) {
         direct = { name: "search_restaurants", args: {} };
       } else if (browseCart) {
         direct = { name: "search_restaurants", args: { fitCart: true } };
@@ -396,6 +414,7 @@ export class GenieAgent {
           } catch (err) {
             const search = toolEvents.at(-1)?.search;
             if (search) {
+              searchFollowUpFailed = true;
               finalReply = menuReply(search.choices);
               break;
             }
@@ -619,14 +638,16 @@ export class GenieAgent {
               finalReply = "A newer search replaced these results.";
               break planning;
             }
-            session.lastShownOptions = extractShownOptions(payload, requestedDish, namedMenu?.[2]);
+            session.lastShownOptions = extractShownOptions(payload, requestedDish, requestedRestaurant);
             session.activeSearch = args;
             event.search = { turnId: searchId, choices: session.lastShownOptions };
             if ((cheaper || browseCart) && !session.lastShownOptions.length) {
               event.search.question = "No other dish fits your remaining budget and filters.";
             } else if (!session.lastShownOptions.length) {
-              const adjustment = requestedDish ? undefined : verifiedAdjustment(payload.nearMatch, args);
-              const question = requestedDish
+              const adjustment = requestedDish || requestedRestaurant ? undefined : verifiedAdjustment(payload.nearMatch, args);
+              const question = requestedRestaurant
+                ? `No matching dishes were available from ${requestedRestaurant}. Which restaurant should I search next?`
+                : requestedDish
                 ? `I couldn’t find ${requestedDish} matching your filters. What else would you like to search for?`
                 : searchQuestion(adjustment);
               event.search.question = question;
@@ -695,7 +716,7 @@ export class GenieAgent {
           if (event.search) {
             // A standalone menu lookup is complete. Don't depend on a second
             // generation or let it reorder the choices used by ordinal follow-ups.
-            if ((lookupOnly && !/\bto order\b/i.test(message)) || cheaper || browseCart || acceptingSearch || !event.search.choices.length) {
+            if (requestedRestaurant || (lookupOnly && !/\bto order\b/i.test(message)) || cheaper || browseCart || acceptingSearch || !event.search.choices.length) {
               finalReply = event.search.question ?? menuReply(event.search.choices);
               break planning;
             }
@@ -881,7 +902,9 @@ export class GenieAgent {
       }
 
       session.history.push({ role: "user", text: message }, { role: "assistant", text: finalReply });
-      return this.buildResponse(finalReply, toolEvents, latestCart, lastOrder, session);
+      const result = this.buildResponse(finalReply, toolEvents, latestCart, lastOrder, session);
+      if (searchFollowUpFailed) result.searchFollowUpFailed = true;
+      return result;
     } finally {
       await client.close().catch(() => {});
     }

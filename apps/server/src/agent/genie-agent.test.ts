@@ -330,6 +330,41 @@ test("Add option 2 appends across restaurants and quotes authoritative saved lin
 });
 
 
+test("a vague opening asks one question before searching; an actionable answer searches", async () => {
+  const { token, user } = await makeEvalUser({ city: "Mumbai", diet: "veg", allergens: [], budget: 750 });
+  const agent = new GenieAgent({
+    mcpServerUrl: `${baseUrl}/mcp`, sessions: new InMemorySessionStore(),
+    planner: new ScriptedPlanner(() => ({
+      type: "tool_calls", calls: [{ name: "search_restaurants", args: {} }],
+    })),
+  });
+  const send = (message: string) => agent.handleMessage({ user, bearerToken: token, message });
+  const question = await send("Recommend me something tasty!");
+  assert.equal(question.reply.match(/\?/g)?.length, 1);
+  assert.equal(question.pendingClarification?.kind, "general");
+  assert.deepEqual(question.toolEvents, []);
+  assert.deepEqual((await send("Yes")).toolEvents, []);
+  assert.equal((await send("Find spicy vegetarian food")).toolEvents[0].toolName, "search_restaurants");
+  assert.equal((await cartStore.getCart(user.id)).items.length, 0);
+});
+
+test("restaurant recommendations never substitute a different kitchen or add by guess", async () => {
+  const { user, token } = await makeEvalUser({ city: "Mumbai", diet: "veg", allergens: [], budget: 750 });
+  const agent = new GenieAgent({
+    mcpServerUrl: `${baseUrl}/mcp`, sessions: new InMemorySessionStore(),
+    planner: new ScriptedPlanner(() => assert.fail("An exact restaurant lookup needs no guessed cuisine")),
+  });
+  const send = (message: string) => agent.handleMessage({ user, bearerToken: token, message });
+  const menu = await send("Order from Spice Point 50");
+  const choices = menu.toolEvents[0].search!.choices;
+  assert.ok(choices.length && choices.every(d => d.restaurantName === "Spice Point 50"));
+  const missing = await send("Order from Imaginary Kitchen, whatever they recommend");
+  assert.deepEqual(missing.toolEvents[0].search!.choices, []);
+  assert.match(missing.reply, /No matching dishes.*Imaginary Kitchen/);
+  assert.deepEqual((await send("Add the first one")).toolEvents, []);
+  assert.equal((await cartStore.getCart(user.id)).items.length, 0);
+});
+
 test("menu search shows only the first three MCP dishes without a second generation", async () => {
   const { token, user } = await makeEvalUser({
     city: "Mumbai", diet: "veg", allergens: ["egg", "shellfish"], budget: 300,
@@ -436,6 +471,7 @@ test("simulated Gemini follow-up outage preserves real MCP results and the selec
   const ctx = { user, bearerToken: token, sessionId: "menu" };
   const result = await agent.handleMessage({ ...ctx, message: "Find spicy vegetarian food to order under ₹300" });
   assert.equal(failedFollowUps, 1);
+  assert.equal(result.searchFollowUpFailed, true);
   const search = result.toolEvents[0].search!;
   assert.ok(search.choices.length > 0 && search.choices.length <= 3);
   assert.equal(result.reply.split("\n").length, search.choices.length);

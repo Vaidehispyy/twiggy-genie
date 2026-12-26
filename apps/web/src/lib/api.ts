@@ -265,6 +265,7 @@ export async function streamChat(params: {
   onDelta: (chunk: string) => void;
   onDone: (result: {
     reply: string;
+    searchFollowUpFailed?: boolean;
     searchTurnId: string | null;
     pendingCheckout: Pick<CheckoutPreview, "cartRevision" | "expiresAt"> | null;
     pendingClarification: { kind: string; candidateDishIds?: string[]; retryLabel?: string } | null;
