@@ -2,16 +2,23 @@
 
 Order food safely from any AI assistant over **MCP**, or through **Genie**, Twiggy's own streaming web agent—built as a compact TypeScript monorepo (`npm` workspaces) for **AccioJob India AI Open Round 2 (AI Engineer · Build)**.
 
-**Submission status · 23 Dec 2026.** [Public GitHub repository](https://github.com/Vaidehispyy/twiggy-genie) · [GitHub metadata](https://api.github.com/repos/Vaidehispyy/twiggy-genie): created `2026-12-21T17:27:35Z` (22:57:35 IST). The supplied brief gives no unlock timestamp, so post-unlock eligibility is unverified. At inspection `origin/main` was `7704432` (scaffold only). The evidence below is for the local working tree; publish the implementation and reports before grading.
+## Judge access · verified 26 December 2026
 
-| Surface | Verified locally | Public |
+**[Open Twiggy Genie](https://twiggy-genie-judging.vercel.app)** · [API health](https://twiggy-genie-api-judging.vercel.app/health) · [Get an evaluation token](#eval-token-request-required-contract)
+
+| Surface | Public endpoint | Live result |
 |---|---|---|
-| Web | http://localhost:3001 | No frontend URL supplied |
-| API | http://localhost:4000/health | No backend origin configured |
-| Test token | `POST http://localhost:4000/api/eval/token` | Blocked on backend |
-| Streamable HTTP | `http://localhost:4000/mcp` | Blocked on backend |
+| Next.js | https://twiggy-genie-judging.vercel.app | PASS — fresh signup, logout, login, refresh and profile restore |
+| Express | `https://twiggy-genie-api-judging.vercel.app` | PASS — database and chat ready; browser contacted only these two HTTPS origins |
+| Eval user | `POST https://twiggy-genie-api-judging.vercel.app/api/eval/token` | PASS — fresh user and bearer token |
+| Streamable HTTP | `https://twiggy-genie-api-judging.vercel.app/mcp` | PASS — official SDK discovered all eight tools; search → add → preview → place → track |
 
-No website or hosted MCP test is claimed. The repo has no homepage or GitHub deployment record. [Publish and verify](#deployment-guide-provider-dashboard-steps).
+The frontend is from `5c85413`; backend `1e81be2` adds PostgreSQL chat state after the initial serverless run lost the selected option between turns. Neon Free: **120 restaurants, 3,000 dishes, 6 cities**, eight migrations, one catalogue import. Both deployments use Vercel Hobby.
+
+- **Chrome judges journey:** D2279 → milder D2297, explicit approval, one saved ₹228 order. No localhost requests.
+- **External MCP:** D2114 × 2, one tracked ₹544 order. Editing after preview rejected the old approval with `NEW_PREVIEW_REQUIRED`. A separate mixed-cart test verified zero saved orders after rejection, then one after fresh approval and replay.
+- **Mixed basket:** Dosa Junction 97 D2415 × 2 + Dosa Co 25 D0621 × 1 = ₹981 of ₹3,000, both restaurants retained through tracking. At ₹980 the ₹572 basket and revision survived unchanged.
+- **[Measured official evaluation](#evaluations-npm-run-eval):** 24/28 (85.7%), zero detected constraint violations. This was a local Gemini/PostgreSQL run before the hosting fix. Public smoke tests are separate from that score.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries, and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) for the 20-minute presenter guide.
 
@@ -21,7 +28,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries
 
 - **`apps/web`** — Next.js `15.5` (App Router, TypeScript), local port **`3001`**
 - **`apps/server`** — Express `5` (ESM TypeScript), local port **`4000`**
-- **Database** — PostgreSQL (`pg`) with **`node-pg-migrate`** v8 (`db/migrations/001`–`007`)
+- **Database** — PostgreSQL (`pg`) with **`node-pg-migrate`** v8 (`db/migrations/001`–`008`)
 - **MCP** — Official **`@modelcontextprotocol/sdk`** v1.32.3, stateless Streamable HTTP at **`/mcp`**
 - **Agent** — Official **`@google/genai`** v3.12.0 (configurable Gemini model + real MCP client)
 
@@ -84,35 +91,35 @@ Expected on official v1 dataset: `restaurants = 120`, `dishes = 3000`, `distinct
 
 ## Deployment Guide (Provider Dashboard Steps)
 
-First commit and push the reviewed source, migrations, tests and eval reports to the public repo. Check that the deployed revision includes `apps/server/src/mcp/server.ts`, not just the scaffold.
+The judging deployment uses two Vercel projects and a separate Neon PostgreSQL database. Production settings:
 
-1. **PostgreSQL (Neon or Supabase):**
-   - Create a Postgres database and copy the connection string (`DATABASE_URL`, with `sslmode=require`).
-   - Run migrations & seed **from your Mac** against that hosted `DATABASE_URL` (so `data/raw/` never needs to be committed to Git):
-     ```bash
-     DATABASE_URL="<hosted-url>" npm run db:migrate
-     DATABASE_URL="<hosted-url>" npm run db:seed
-     ```
-2. **Backend (`apps/server` on Render, Railway, or Fly.io):**
-   - Connect your **public** GitHub repo.
-    - Use a single Node web service **from the repository root** with streaming enabled:
-      - Build command: `npm ci --include=dev && npm run build -w apps/server`
-     - Start command: `npm run start -w apps/server`
-     - Health check path: `/health`
-    - Set server env vars: `DATABASE_URL`, `WEB_ORIGIN` (your Vercel origin), `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `MCP_SERVER_URL=https://<your-backend-domain>/mcp`. Use the provider's `PORT`. Allow public HTTPS access with app bearer auth, including `/mcp` POSTs.
-3. **Frontend (`apps/web` on Vercel):**
-   - Import the same GitHub repo in Vercel.
-   - Set **Root Directory** to `apps/web` (Next.js auto-detected).
-   - Set env var: `NEXT_PUBLIC_API_URL=https://<your-backend-domain>`.
-   - Deploy, then confirm `WEB_ORIGIN` on the backend matches the live Vercel origin (no secret needed).
-4. **Live checks** (set both origins without trailing slashes, install Chrome; creates two fresh accounts and one test order per path):
-   ```bash
-    export LIVE_API_URL='https://<your-backend-domain>'
-    export LIVE_WEB_URL='https://<your-frontend-domain>'
-    npm run test:journey -- judges
-    npx tsx apps/server/src/eval/verify-live.ts --api "$LIVE_API_URL"
-   ```
-    Chrome signs up and orders through `/api/chat/stream`. Separately the SDK checks `/health`, mints an eval token, discovers eight tools, searches, tests an allergen conflict and stale preview, then places and tracks one order. Record the deployed revision, origins and results in the table above. Unset both `LIVE_*` variables before running local journeys.
+| Field | Next.js | Express |
+|---|---|---|
+| Project Name | `twiggy-genie-judging` | `twiggy-genie-api-judging` |
+| Root Directory | `apps/web` | `apps/server` |
+| Framework Preset | Next.js | Express |
+| Node.js Version | 24.x | 24.x |
+| Include source files outside the Root Directory | Enabled | Enabled |
+| Install Command | `cd ../.. && npm ci --include=dev` | `cd ../.. && npm ci --include=dev` |
+| Build Command | `npm run build` | Framework default on **precompiled JS** (see below) |
+| Production environment | `NEXT_PUBLIC_API_URL=https://twiggy-genie-api-judging.vercel.app` | `WEB_ORIGIN=https://twiggy-genie-judging.vercel.app`, `MCP_SERVER_URL=https://twiggy-genie-api-judging.vercel.app/mcp`, `GEMINI_MODEL=gemini-3.5-flash-lite` |
+
+Connect Neon Free (Singapore, Neon Auth off) to **backend Production only**, without a prefix. Set `GEMINI_API_KEY=<server secret>` on that project only. The runtime uses the pooled `DATABASE_URL`. For a **new** database, privately export its direct TLS connection as `DATABASE_URL` on a machine with the official dataset, confirm the empty target, run `npm run db:migrate` then `npm run db:seed` once. On later releases run only pending migrations. Never include credentials or raw data in deployment archives.
+
+The Vercel CLI deployments used isolated workspace copies with root manifests, lockfile and `tsconfig.base.json`. For Express, run `npm run build -w apps/server` from the repository root first. In the deployment copy only, keep `apps/server/dist`, omit `src`, tests and the server `tsconfig.json`, remove the already-completed `build` script from the server manifest and use `apps/server/index.js` containing `import express from "express"; export { default } from "./dist/index.js";`. This avoids a second TypeScript compilation using the wrong target. Deploy the staged copy to the Express project in `sin1`. `VERCEL=1` selects the exported app and shared session store. The Next.js project builds from source with its API origin set at build time. These are CLI deployments, not automatic Git deployments.
+
+### Repeat the public checks
+
+These commands create disposable accounts and test orders. Run during the fixture restaurants’ opening hours (10:00–23:00 IST). Install Chrome for the browser journey.
+
+```bash
+export LIVE_API_URL=https://twiggy-genie-api-judging.vercel.app
+export LIVE_WEB_URL=https://twiggy-genie-judging.vercel.app
+npx tsx apps/server/src/eval/verify-live.ts --api "$LIVE_API_URL"
+npm run test:journey -- judges
+node tests/multi-restaurant.mjs
+unset LIVE_API_URL LIVE_WEB_URL
+```
 
 ---
 
@@ -123,12 +130,12 @@ Supported cities: `Bengaluru`, `Chennai`, `Delhi`, `Hyderabad`, `Mumbai`, `Pune`
 Every valid call creates a **fresh isolated user** (`is_eval = true`), even for identical JSON profiles. `budget` is in **rupees** and converted internally to integer **paise**.
 
 ```bash
-curl -fsS -X POST "${LIVE_API_URL:-http://localhost:4000}/api/eval/token" \
+curl -fsS -X POST "https://twiggy-genie-api-judging.vercel.app/api/eval/token" \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":600}'
 ```
 
-Response shape (token redacted — never commit or log real tokens):
+Use the returned `token` as `Authorization: Bearer <token>` on every MCP request. Reuse the same token throughout a journey; a second POST creates a different user. Keep tokens private. Response shape:
 
 ```json
 {"token":"<REDACTED>"}
@@ -143,7 +150,7 @@ Response shape (token redacted — never commit or log real tokens):
 - **MCP Inspector:**
   1. Run `npx @modelcontextprotocol/inspector`
   2. Transport Type: **`Streamable HTTP`**
-  3. URL: `http://localhost:4000/mcp` (or `https://<your-backend-domain>/mcp`)
+  3. URL: `https://twiggy-genie-api-judging.vercel.app/mcp`
   4. Header: `Authorization: Bearer <YOUR_REDACTED_TOKEN>` → **Connect**
    5. First tool: click **`search_restaurants`** with `{"maxPriceRupees":300,"minSpiceLevel":3,"maxEtaMinutes":30}` → local v1 returned `R085` (`Sweet Corner 85`), dish `D2114` (`₹272`, `veg`, `allergens: []`, spice `4`, ETA `19 min`). Opening hours can change results.
 
@@ -184,11 +191,11 @@ Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"repl
 
 | Req | Status | Local Verification | Live Verification |
 | --- | --- | --- | --- |
-| **M1** Auth & profile | Implemented | `npm test` (signup, login, logout, profile edit, `PATCH` user isolation, fresh eval token users) | Pending `DATABASE_URL` + hosting |
-| **M2** Commerce API | Implemented | `npm test` (conjunctive search, ETA/price boundaries, closed `R013`, IST overnight clock, restart-safe lifecycle) | Pending `DATABASE_URL` + hosting |
-| **M3** MCP server (`/mcp`) | Implemented | `npm test` (`@modelcontextprotocol/sdk` `StreamableHTTPClientTransport` smoke test, exact 8 tools, stale confirmation rejection) | Pending `verify-live.ts` against live URL |
-| **M4** Genie agent | Implemented | `npm run test:journey -- judges` · [Gemini browser turn log](docs/M4.md) | Pending hosted URL |
-| **M5** Guardrails in code | Implemented | `npm test` (allergens, diet, `> ₹2,000` 2-step); contract injection tests separate from official #6 | Hosted checks pending |
+| **M1** Auth & profile | Implemented | `npm test` (signup, login, logout, profile edit, `PATCH` user isolation, fresh eval token users) | PASS — signup, logout, login and refresh |
+| **M2** Commerce API | Implemented | `npm test` (conjunctive search, ETA/price boundaries, closed `R013`, IST overnight clock, restart-safe lifecycle) | PASS — mixed order saved and tracked |
+| **M3** MCP server (`/mcp`) | Implemented | `npm test` (`@modelcontextprotocol/sdk` `StreamableHTTPClientTransport` smoke test, exact 8 tools, stale confirmation rejection) | PASS — eight tools, full SDK journey |
+| **M4** Genie agent | Implemented | `npm run test:journey -- judges` · [Gemini browser turn log](docs/M4.md) | PASS — Chrome judges journey |
+| **M5** Guardrails in code | Implemented | `npm test` (allergens, diet, `> ₹2,000` 2-step); contract injection tests separate from official #6 | PASS — allergen, combined budget, concurrency and stale preview checks |
 | **M6** Evals (≥25 official intents) | Measured locally | [28 official Gemini cases](evals/results/release-20261226.json) · metrics below | Local evaluation, no hosted measurement |
 
 ---
@@ -258,8 +265,8 @@ Local release checks (26 Dec 2026): **58/58** server tests, both type checks, bo
 
 ## Known Limitations
 
-- **Verification:** Public endpoints remain unverified. Model output, quotas and opening hours can change results. The local evidence is not a score on the organizer's hidden tests.
-- **Session state is in memory:** `GenieAgent`'s conversational `InMemorySessionStore` resets on server restart (carts, orders, confirmations, tokens, and order events are all persisted in PostgreSQL).
+- **Verification:** Public verification is a point-in-time check. Model output, quotas and opening hours can change results. The local evidence is not a score on the organizer's hidden tests.
+- **Chat sessions:** Vercel uses PostgreSQL for conversational state with a 30-minute idle expiry. Local single-process chat uses memory. Carts and orders persist independently.
 - **Single-city fallback centroids:** Eval tokens supply `city` without coordinates, so ETAs use each city's mean dataset centroid rather than a street address.
 - **Zero hidden fees/taxes:** `total_paise` equals `subtotal_paise` in v1.
 - **No bonus features claimed:** Voice, Hinglish, group orders, and weather-aware suggestions are intentionally out of scope to keep the core submission small and reliable.

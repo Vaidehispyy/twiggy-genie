@@ -26,6 +26,7 @@ flowchart LR
   API -->|"REST (/api/restaurants, /api/cart, /api/orders)"| Core
   MCP --> Core
   Core --> PG
+  Agent -->|"Hosted chat state"| PG
 ```
 
 **Single source of truth:** REST endpoints, the remote MCP server (`/mcp`), and the Genie web agent all execute the same services (`CommerceService`, `CartService`, `CheckoutService`). Prompts guide the planner; the services enforce restrictions even when a client bypasses Genie. The web cart panel uses REST. Chat streams tool events and then word deltas from a completed reply, not provider token streaming.
@@ -49,12 +50,12 @@ twiggy-genie/
 │           ├── mcp/server.ts   # Stateless Streamable HTTP MCP server (exact 8 tools)
 │           ├── agent/          # session.ts, gemini-planner.ts, genie-agent.ts
 │           └── eval/           # run-eval.ts (28 official intents), verify-live.ts
-├── db/migrations/              # 001..007 plain SQL migrations (node-pg-migrate)
+├── db/migrations/              # 001..008 plain SQL migrations (node-pg-migrate)
 ├── evals/results/              # Preserved JSON eval traces (before/after)
 └── docs/                       # INPUTS.md, DATA_MAP.md, WALKTHROUGH.md
 ```
 
-## Database Schema (PostgreSQL, `db/migrations/001`–`007`)
+## Database Schema (PostgreSQL, `db/migrations/001`–`008`)
 
 | Table | Purpose | Key Invariants |
 | --- | --- | --- |
@@ -66,6 +67,7 @@ twiggy-genie/
 | `carts` & `cart_items` | Persistent multi-restaurant cart; globally unique dish IDs resolve each restaurant | Each edit increments `revision`; `request_budget_paise`, `budget_exclusive`, `request_diet` and `exclude_allergens` persist until empty. Prices come from the catalogue. Mixed carts have a null header restaurant. Orders retain a representative header FK; the approved JSON snapshot records each line’s restaurant ID and name for history and tracking. |
 | `order_confirmations` | Server-side checkout state | Opaque `cf_...` ID bound to `(user_id, cart_revision)`; `expires_at` (5 min); `high_value_approval_step` (`0 \| 1`); `consumed_at`, `order_id` |
 | `orders` & `order_items` | Placed orders & frozen snapshots | `UNIQUE(confirmation_id)`; `status` enum; `cancelled_at`, `delivered_at`; frozen `unit_price_paise` & `dish_name` |
+| `genie_sessions` | Vercel chat context | `(user_id, session_id)` primary key, JSONB state, 30-minute idle expiry; separate from bearer authentication |
 | `order_events` | Restart-safe transition log | `UNIQUE(order_id, status)`; persisted milestone timestamps |
 
 ## Core Invariants & Safety Boundaries
@@ -112,6 +114,6 @@ twiggy-genie/
 
 ## Deployment and limitations
 
-Run one long-lived Express instance: chat context and pending clarification are process-local. On restart a user needs to search or preview again; carts, orders and confirmation records persist. HTTPS hosting must forward bearer headers, SSE and MCP POSTs. Set the public web origin on Express and the API origin at Next build time. ETA is a model, not live traffic; delivery status is simulated and the panel polls.
+On Vercel, Express is a single function that can have multiple instances. `PgGenieAgent` locks a row keyed by the authenticated user and session for each turn, restores the selected options and pending approvals, and commits the new state before returning the reply. Its separate pool keeps connections available for MCP commerce calls. Only the last eight history messages are retained. Expired sessions are cleaned up on subsequent use. Local development and evaluation still use in-memory chat sessions. The five-minute order confirmation expiry is independent of chat state.
 
-[Public source](https://github.com/Vaidehispyy/twiggy-genie) · [setup, URL status, token and MCP connection](README.md) · [local acceptance evidence](docs/ACCEPTANCE.md). No hosted web or backend origin was available for verification.
+[Public frontend](https://twiggy-genie-judging.vercel.app) · [API health](https://twiggy-genie-api-judging.vercel.app/health) · [public verification and MCP instructions](README.md) · [local acceptance evidence](docs/ACCEPTANCE.md). ETA and delivery status are simulated.
