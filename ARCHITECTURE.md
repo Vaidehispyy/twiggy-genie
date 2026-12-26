@@ -47,7 +47,7 @@ twiggy-genie/
 │   │       └── lib/api.ts      # Typed REST client + SSE stream parser
 │   └── server/                 # Express 5 ESM backend (port 4000 locally)
 │       └── src/
-│           ├── domain/         # constants.ts, guardrails.ts (single place for rules)
+│           ├── domain/         # constants.ts, guardrails.ts, search-intent.ts (single place for rules)
 │           ├── db/             # catalogue.ts (validation + rupees->paise), seed.ts
 │           ├── auth/           # tokens.ts, validation.ts, store.ts, middleware.ts
 │           ├── commerce/       # eta.ts, hours.ts, service.ts, cart-*, checkout-*, order-lifecycle.ts
@@ -82,7 +82,10 @@ twiggy-genie/
    - `requireAuth` resolves `req.auth.user` strictly from the token; caller-supplied `userId` values are ignored everywhere.
    - `POST /api/eval/token` creates a **brand-new isolated user** (`is_eval = true`) on every call, even with identical JSON profiles.
 2. **Conjunctive search & guardrails (`src/domain/guardrails.ts`, `src/commerce/service.ts`):**
-   - Every dish-level filter (`diet`, `excludeAllergens`, `maxPricePaise`, `minSpiceLevel`, `maxSpiceLevel`, `maxEtaMinutes`) runs against the **same dish**.
+   - Every dish-level filter (`diet`, `requestedVegType`, `dishQuery`, `excludeAllergens`, `maxPricePaise`, `minSpiceLevel`, `maxSpiceLevel`, `maxEtaMinutes`) runs against the **same dish**.
+   - `parseSearchIntent` (`src/domain/search-intent.ts`) extracts explicit-only cuisines, Hinglish triggers, compound allergen exclusions, spice/price/ETA bounds, and soft ranking preferences (`affordable`, `quick`). `GenieAgent` strips unrequested LLM-guessed cuisines, ratings, ETAs, and price caps regardless of leading verb and logs sanitized `[search-intent]` before/after parameters.
+   - `requestedVegType` narrows dish category (e.g. non-veg dishes for a non-veg user saying *“Spicy non vegetarian foods”*) strictly **after** the user's `diet` safety ceiling.
+   - When `results.length === 0`, `CommerceService` returns funnel-based `zeroResultReason` diagnostics (`diet_conflict`, `closed_restaurants`, `cuisine_unavailable`, `dish_not_found`, `allergens`, `spice`, `price`, `eta`, `no_matches`) and never suggests removing an allergy restriction.
    - `allergens IS NULL` **fails closed** whenever the user lists any allergen.
    - `is_open = false` always closes a restaurant. The application entrypoint supplies a real clock for search, cart and checkout, evaluating IST hours including overnight ranges. The official runner uses catalogue flags alone. Tests may supply a controlled clock.
 3. **ETA calculation (`src/commerce/eta.ts`):**
@@ -107,6 +110,7 @@ twiggy-genie/
    - Any successful `add_to_cart` mutation clears `pendingCheckout`.
    - An ordinal resolves against this user's session and displayed search turn. Empty results clear previous choices. An ambiguous edit reads the basket and asks one question; a unique line can be edited directly. A replacement is a single revision-checked edit.
    - An explicit yes triggers a `view_cart` check against the preview's revision, amount and expiry. `place_order` independently revalidates in the transaction. A timeout keeps the same ID marked `in_flight` for explicit retry; an unrelated search cannot submit it. External clients are responsible for asking the human before using the preview ID.
+   - `PgPool` uses `connectionTimeoutMillis: 10000` to tolerate cross-region serverless TLS connects.
    - `sanitizeValue` strips tokens, credentials, and raw `confirmationId` before returning `toolEvents` to the UI.
 8. **Restart-safe order simulator (`src/commerce/order-lifecycle.ts`):**
    - Derives stage from persisted `orders.created_at` (`0s PLACED` → `30s ACCEPTED` → `60s PREPARING` → `120s OUT_FOR_DELIVERY` → `180s DELIVERED`) and persists reached stages into `order_events`.

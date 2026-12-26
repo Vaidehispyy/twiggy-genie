@@ -200,7 +200,7 @@ Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"repl
 | **M3** MCP server (`/mcp`) | Implemented | `npm test` (`@modelcontextprotocol/sdk` `StreamableHTTPClientTransport` smoke test, exact 8 tools, stale confirmation rejection) | PASS — eight tools, full SDK journey |
 | **M4** Genie agent | Implemented | `npm run test:journey -- judges` · [Gemini browser turn log](docs/M4.md) | PASS — Chrome judges journey |
 | **M5** Guardrails in code | Implemented | `npm test` (allergens, diet, `> ₹2,000` 2-step); contract injection tests separate from official #6 | PASS — allergen, combined budget, concurrency and stale preview checks |
-| **M6** Evals (≥25 official intents) | Measured locally | [28 official Gemini cases](evals/results/release-20261226.json) · metrics below | Local evaluation, no hosted measurement |
+| **M6** Evals (≥25 official intents) | Measured locally | [28 official Gemini cases (latest: `search-fix-20261226.json`)](evals/results/search-fix-20261226.json) · metrics below | Local evaluation, no hosted measurement |
 
 ---
 
@@ -208,7 +208,15 @@ Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"repl
 
 See the [account-switch and ordering release check](docs/RELEASE-CHECK.md) for the later Gemini reruns, regression commands and deployment evidence.
 
-### Saved local release check · 26 Dec 2026
+### Latest search-fix release check · 26 Dec 2026
+
+[15:55 UTC report](evals/results/search-fix-20261226.json) · One run of official v1 IDs 1–28 with `gemini-3.5-flash-lite` and PostgreSQL after adding `domain/search-intent.ts` (explicit-only cuisines, `requestedVegType`, `dishQuery`, soft ranking preferences, Hinglish parsing, and `zeroResultReason` diagnostics), 5-dish ranked recommendations, profile-aware prompts, and `connectionTimeoutMillis: 10000`. **24/28 passed (85.7%)**, **0 detected constraint violations**, 28 distinct users, 1.68 mean MCP calls, 2,458 ms mean latency per case, 24/24 requests reported usage (71,005 prompt + 896 output + 0 thinking = **71,901 tokens**; estimated paid equivalent **$0.0235415**, `actualChargeUsd: null`).
+
+Retained failures (original scorer untouched): `#5` (no open Pune paneer biryani), `#15` (no open Delhi chicken biryani for two), `#20` (no open Mumbai `Desserts` dish under `₹150`), and `#10` (`chinese food, I am allergic to soy`, Hyderabad — returned an accurate refusal: *“There are no open Chinese restaurants in Hyderabad right now. Available cuisines include Biryani, Healthy, Seafood, South Indian.”*, missed only by the legacy scorer regex).
+
+Earlier 26 Dec pre-search-fix run ([release-verify-20261226.json](evals/results/release-verify-20261226.json)): **25/28 (89.3%)**, **0 violations**, 1.68 calls, 2,137 ms mean latency, 62,820 tokens (24/24 requests), **$0.0207424** paid equivalent (retained failures: `#5`, `#15`, `#20`).
+
+### Earlier local release check · 26 Dec 2026
 
 The reviewer audit matched all 28 distinct IDs, texts, profiles and expected results in **each** saved report to the official `intents.json`. Each case had recorded turns, timing and a verdict. The 26 Dec report totals 48 calls and 98,698 ms; the 23 Dec report totals 47 calls and 83,441 ms. These are two measurements of the same 28 intents, not 56 different intents. No new model benchmark was run during public verification. `npm run eval` always starts a loopback server, ignores `LIVE_API_URL` and uses the configured database or memory if `DATABASE_URL` is empty.
 
@@ -267,7 +275,7 @@ node tests/multi-restaurant.mjs
 npm run test:journey -- multi multi-low
 ```
 
-Local release checks (26 Dec 2026): **58/58** server tests, both type checks, both production builds (`tsc` + `next build`) and **5/5** PostgreSQL contracts passed. The contracts use daytime fixtures; run during 10:00–23:00 IST. Set `TWIGGY_RELEASE=1` for the contract and mixed-cart scripts to target a separate local release API on 4100 and web on 3101 instead of 4000/3001.
+Local release checks (26 Dec 2026, latest `ec8a993`): **68/68** server tests (including 12 natural-language & Hinglish intent tests, Mumbai non-veg/soy 107-dish funnel, and hallucinated `North Indian` stripping), both type checks, both production builds (`tsc` + `next build`), **5/5** PostgreSQL contracts, and Chrome journeys (`selection`, `purchase`, `budget-checkout`, `multi`, `multi-low`, `account-switch.mjs local`) passed. The contracts use daytime fixtures; run during 10:00–23:00 IST. Set `TWIGGY_RELEASE=1` for the contract and mixed-cart scripts to target a separate local release API on 4100 and web on 3101 instead of 4000/3001.
 
 **Custom mixed-cart evidence, excluded from the official score:** Chrome and direct SDK calls used live IST hours and a separate PostgreSQL release database. In Bengaluru, Dosa Junction 97's D2415 (2 × ₹286) plus Dosa Co 25's D0621 (1 × ₹409) saved three portions for ₹981, leaving ₹2,019 of ₹3,000. At ₹980 the add was rejected with the ₹572 cart and revision intact. Preview, explicit approval, placement, persisted lines, tracking, stale-preview rejection and replay passed. With ₹1,000 and two simultaneous adds, only one committed.
 
