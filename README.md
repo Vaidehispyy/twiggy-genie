@@ -11,14 +11,15 @@ Order food safely from any AI assistant over **MCP**, or through **Genie**, Twig
 | Next.js | https://twiggy-genie-judging.vercel.app | PASS — fresh signup, logout, login, refresh and profile restore |
 | Express | `https://twiggy-genie-api-judging.vercel.app` | PASS — database and chat ready; browser contacted only these two HTTPS origins |
 | Eval user | `POST https://twiggy-genie-api-judging.vercel.app/api/eval/token` | PASS — fresh user and bearer token |
-| Streamable HTTP | `https://twiggy-genie-api-judging.vercel.app/mcp` | PASS — official SDK discovered all eight tools; search → add → preview → place → track |
+| Streamable HTTP | `https://twiggy-genie-api-judging.vercel.app/mcp` | PASS — official SDK discovered and exercised all eight tools, including cancellation |
 
-The frontend is from `5c85413`; backend `1e81be2` adds PostgreSQL chat state after the initial serverless run lost the selected option between turns. Neon Free: **120 restaurants, 3,000 dishes, 6 cities**, eight migrations, one catalogue import. Both deployments use Vercel Hobby.
+Frontend source: `afefbe3`. The backend release recorded at `1e81be2` adds PostgreSQL chat state after the initial serverless run lost the selected option between turns. Both deployments use Vercel. The checks below exercise the public endpoints, not local processes.
 
-- **Chrome judges journey:** D2279 → milder D2297, explicit approval, one saved ₹228 order. No localhost requests.
-- **External MCP:** D2114 × 2, one tracked ₹544 order. Editing after preview rejected the old approval with `NEW_PREVIEW_REQUIRED`. A separate mixed-cart test verified zero saved orders after rejection, then one after fresh approval and replay.
+- **Chrome reviewer journey:** selected displayed D1238, increased quantity from 1 to 2, checked the ₹272 preview and zero orders, then clicked **Confirm & Place Order**. History contained exactly one matching order; tracking returned `PLACED`. Only the two public origins above were contacted.
+- **Independent MCP user:** search → menu → add D2118 → view cart → preview ₹272 → place → track `PLACED` → cancel → track `CANCELLED`. One saved order. Adding peanut-conflicting D2103 returned `ALLERGEN_CONFLICT` without changing the basket or revision.
+- **Separate stale approval test:** editing the basket after preview returned `NEW_PREVIEW_REQUIRED` on the old ID and left history empty. Approving a fresh preview and replaying it saved just one order.
 - **Mixed basket:** Dosa Junction 97 D2415 × 2 + Dosa Co 25 D0621 × 1 = ₹981 of ₹3,000, both restaurants retained through tracking. At ₹980 the ₹572 basket and revision survived unchanged.
-- **[Measured official evaluation](#evaluations-npm-run-eval):** 24/28 (85.7%), zero detected constraint violations. This was a local Gemini/PostgreSQL run before the hosting fix. Public smoke tests are separate from that score.
+- **[Measured official evaluation](#evaluations-npm-run-eval):** 24/28 (85.7%), zero detected constraint violations in the saved 26 Dec local Gemini/PostgreSQL report. Public reviewer checks are separate.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries, and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) for the 20-minute presenter guide.
 
@@ -110,18 +111,19 @@ The Vercel CLI deployments used isolated workspace copies with root manifests, l
 
 ### Repeat the public checks
 
-These commands create disposable accounts and test orders. Run during the fixture restaurants’ opening hours (10:00–23:00 IST). Install Chrome for the browser journey.
+From the repository root, use Node 22+ and installed Chrome. These checks create disposable accounts and simulated orders. Run during fixture opening hours (10:00–23:00 IST). No local database, Gemini key or raw dataset is needed.
 
 ```bash
+npm ci
 export LIVE_API_URL=https://twiggy-genie-api-judging.vercel.app
 export LIVE_WEB_URL=https://twiggy-genie-judging.vercel.app
-npx tsx apps/server/src/eval/verify-live.ts --api "$LIVE_API_URL"
-npm run test:journey -- judges
+node tests/reviewer.mjs web
+node tests/reviewer.mjs mcp
 node tests/multi-restaurant.mjs
 unset LIVE_API_URL LIVE_WEB_URL
 ```
 
----
+`reviewer.mjs` requires explicit public targets. `multi-restaurant.mjs` defaults to loopback if `LIVE_API_URL` is omitted. The older `verify-live.ts` uses `--api` or `LIVE_API_URL`; `ordering-journey.mjs judges` needs both variables for hosted checks and otherwise runs locally. Those scripts exercise different scenarios.
 
 ## Eval Token Request (Required Contract)
 
@@ -130,9 +132,11 @@ Supported cities: `Bengaluru`, `Chennai`, `Delhi`, `Hyderabad`, `Mumbai`, `Pune`
 Every valid call creates a **fresh isolated user** (`is_eval = true`), even for identical JSON profiles. `budget` is in **rupees** and converted internally to integer **paise**.
 
 ```bash
+# macOS: copy just the token to the clipboard without printing it. Disable shell tracing.
 curl -fsS -X POST "https://twiggy-genie-api-judging.vercel.app/api/eval/token" \
   -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":600}'
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":600}' \
+  | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).token)' | pbcopy
 ```
 
 Use the returned `token` as `Authorization: Bearer <token>` on every MCP request. Reuse the same token throughout a journey; a second POST creates a different user. Keep tokens private. Response shape:
@@ -151,8 +155,8 @@ Use the returned `token` as `Authorization: Bearer <token>` on every MCP request
   1. Run `npx @modelcontextprotocol/inspector`
   2. Transport Type: **`Streamable HTTP`**
   3. URL: `https://twiggy-genie-api-judging.vercel.app/mcp`
-  4. Header: `Authorization: Bearer <YOUR_REDACTED_TOKEN>` → **Connect**
-   5. First tool: click **`search_restaurants`** with `{"maxPriceRupees":300,"minSpiceLevel":3,"maxEtaMinutes":30}` → local v1 returned `R085` (`Sweet Corner 85`), dish `D2114` (`₹272`, `veg`, `allergens: []`, spice `4`, ETA `19 min`). Opening hours can change results.
+  4. Use the Inspector proxy. Add header `Authorization` with value `Bearer ` followed by the token copied above. **Connect → Tools → List Tools**. Expect the eight tools below.
+  5. Run `search_restaurants` with `{"maxPriceRupees":300}`. Use a returned `restaurantId` in `get_menu`, then an eligible `dishId` in `add_to_cart`. Check `view_cart` and `preview_order`. Only after explicit approval pass that preview's `confirmationId` to `place_order`. Use the returned `orderId` for `track_order` and, while permitted, `cancel_order`.
 
 ### Tool Contracts (exact 8 required tools)
 
@@ -202,7 +206,9 @@ Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"repl
 
 ## Evaluations (`npm run eval`)
 
-### Release check · 26 Dec 2026
+### Saved local release check · 26 Dec 2026
+
+The reviewer audit matched all 28 distinct IDs, texts, profiles and expected results in **each** saved report to the official `intents.json`. Each case had recorded turns, timing and a verdict. The 26 Dec report totals 48 calls and 98,698 ms; the 23 Dec report totals 47 calls and 83,441 ms. These are two measurements of the same 28 intents, not 56 different intents. No new model benchmark was run during public verification. `npm run eval` always starts a loopback server, ignores `LIVE_API_URL` and uses the configured database or memory if `DATABASE_URL` is empty.
 
 [Current report](evals/results/release-20261226.json) · One run of official v1 IDs 1–28 with `gemini-3.5-flash-lite` and a separate PostgreSQL database. **24/28 passed (85.7%)**, **0 detected constraint violations**, 28 distinct users, 42 turns, 1.71 mean MCP calls and 3,525 ms mean latency per case. All 27 model requests reported usage (103,606 tokens; estimated paid equivalent $0.0330354, actual charge unknown). No quota or provider errors were recorded. Custom mixed-cart checks are excluded.
 
@@ -266,6 +272,8 @@ Local release checks (26 Dec 2026): **58/58** server tests, both type checks, bo
 ## Known Limitations
 
 - **Verification:** Public verification is a point-in-time check. Model output, quotas and opening hours can change results. The local evidence is not a score on the organizer's hidden tests.
+- **Availability:** A restrictive search may legitimately return no dishes. For the browser quantity check choose an open, eligible option whose doubled price is strictly below the requested limit. A missing fixture cannot establish a successful purchase.
+- **Orders:** Delivery and tracking are simulated. Cancellation is time-sensitive; the first minute covers `PLACED` and `ACCEPTED`.
 - **Chat sessions:** Vercel uses PostgreSQL for conversational state with a 30-minute idle expiry. Local single-process chat uses memory. Carts and orders persist independently.
 - **Single-city fallback centroids:** Eval tokens supply `city` without coordinates, so ETAs use each city's mean dataset centroid rather than a street address.
 - **Zero hidden fees/taxes:** `total_paise` equals `subtotal_paise` in v1.

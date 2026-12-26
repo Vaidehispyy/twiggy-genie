@@ -4,6 +4,10 @@ Twiggy Genie is a compact TypeScript monorepo (`npm` workspaces) designed so one
 
 ## System Overview
 
+The production browser calls `twiggy-genie-api-judging.vercel.app` directly from `twiggy-genie-judging.vercel.app`. Next.js embeds `NEXT_PUBLIC_API_URL` at build time; there is no Next.js API proxy. Express allows the frontend origin via `WEB_ORIGIN`. The browser restores a bearer token from tab-scoped `sessionStorage`, not cross-site cookies. External MCP clients obtain a separate user via `POST /api/eval/token` and use authenticated Streamable HTTP on the same API host.
+
+The public reviewer checks exercise both paths: a chat-selected dish followed by REST quantity edit, preview, confirmation and tracking; and an independent SDK order followed by cancellation. The separate mixed-basket test checks stale approval against empty order history and replay against one saved order. These are integration checks, distinct from the loopback evaluation below.
+
 ```mermaid
 flowchart LR
   User["Browser (apps/web · Next.js)"]

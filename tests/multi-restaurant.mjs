@@ -7,7 +7,7 @@ const api = process.env.LIVE_API_URL
   ? new URL(process.env.LIVE_API_URL).origin
   : process.env.TWIGGY_RELEASE === "1" ? "http://localhost:4100" : "http://localhost:4000";
 if (process.env.LIVE_API_URL) assert.equal(new URL(api).protocol, "https:");
-console.log("Mixed cart MCP:", `${api}/mcp`);
+console.log("Mixed cart MCP:", new URL(api).hostname);
 for (const limit of [980, 3000, 1000]) {
   const signup = await fetch(`${api}/api/eval/token`, {
     method: "POST", headers: { "Content-Type": "application/json" },
