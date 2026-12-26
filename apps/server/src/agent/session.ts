@@ -8,8 +8,10 @@ export interface ShownDishOption {
   name: string;
   priceRupees: number;
   vegType: string;
+  jainFriendly?: boolean;
   spiceLevel: number;
   etaMinutes: number | null;
+  rating?: number;
 }
 
 export interface PendingClarification {
@@ -155,7 +157,9 @@ export function describeToolPurpose(toolName: string, args: Record<string, unkno
   switch (toolName) {
     case "search_restaurants":
       return [
-        "Search open restaurants", args.city, args.cuisine, args.diet,
+        "Search open restaurants", args.city, args.cuisine,
+        args.requestedVegType === "nonveg" ? "non-veg dishes" : args.diet,
+        args.dishQuery ? `dish “${args.dishQuery}”` : null,
         args.minRating != null && `rating ≥ ${args.minRating}`,
         args.minSpiceLevel != null && `spice ≥ ${args.minSpiceLevel}`,
         args.maxPriceRupees != null && `${args.budgetExclusive ? "under" : "up to"} ₹${args.maxPriceRupees}`,

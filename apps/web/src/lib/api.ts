@@ -193,7 +193,11 @@ export interface ToolEvent {
       restaurantName: string;
       name: string;
       priceRupees: number;
+      vegType?: string;
+      jainFriendly?: boolean;
+      spiceLevel?: number;
       etaMinutes: number | null;
+      rating?: number;
     }[];
   };
 }

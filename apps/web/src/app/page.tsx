@@ -34,9 +34,37 @@ interface ChatMessage {
   error?: boolean;
 }
 
-const SEARCH_PROMPT = "Find spicy vegetarian food under ₹300, no peanuts, arriving within 30 minutes";
-
 const SESSION_TOKEN_KEY = "twiggy_genie_token";
+
+function dietCategoryLabel(vegType?: string, jainFriendly?: boolean): string | null {
+  if (vegType === "nonveg") return "Non-veg";
+  if (vegType === "egg") return "Egg";
+  if (jainFriendly) return "Jain";
+  if (vegType === "veg") return "Veg";
+  return null;
+}
+
+function profileStarterPrompts(user: UserProfile): string[] {
+  const avoid = user.allergens.length > 0
+    ? ` without ${user.allergens.map(allergenLabel).join(" and ").toLowerCase()}`
+    : "";
+  const cap = user.defaultBudgetRupees !== null ? Math.min(500, user.defaultBudgetRupees) : 500;
+  if (user.diet === "nonveg") {
+    return [
+      `Find spicy non-veg food${avoid}`,
+      `Show meals under ₹${cap}`,
+      `Find quick chicken dishes${avoid}`,
+      `Recommend something less spicy${avoid}`,
+    ];
+  }
+  const dietWord = user.diet === "jain" ? "Jain" : user.diet === "eggetarian" ? "eggetarian" : "vegetarian";
+  return [
+    `Find spicy ${dietWord} food${avoid}`,
+    `Show ${dietWord} meals under ₹${cap}`,
+    `Find ${dietWord} dishes within 30 minutes${avoid}`,
+    `Recommend something less spicy${avoid}`,
+  ];
+}
 
 function DishChoices({ search, disabled, onAdd }: {
   search: NonNullable<ToolEvent["search"]>;
@@ -48,31 +76,39 @@ function DishChoices({ search, disabled, onAdd }: {
   }
   return (
     <ol className="dish-choices" aria-label="Matching dishes">
-      {search.choices.map((dish, index) => (
-        <li key={`${search.turnId}:${dish.restaurantId}:${dish.dishId}`}>
-          <div className="dish-choice">
-            <span className="menu-entry">
-              <strong>{dish.name}</strong>
-              <small><i className="sr-only"> · </i>{dish.restaurantName}</small>
-              <b><i className="sr-only"> · </i>₹{dish.priceRupees}</b>
-              {dish.etaMinutes != null && (
-                <small className="menu-eta"><i className="sr-only"> · </i><OrderIcon name="clock" size={13} />{dish.etaMinutes} min</small>
+      {search.choices.map((dish, index) => {
+        const dietLabel = dietCategoryLabel(dish.vegType, dish.jainFriendly);
+        const meta = [
+          dish.restaurantName,
+          dietLabel,
+          dish.spiceLevel !== undefined ? `Spice ${dish.spiceLevel}/5` : null,
+        ].filter(Boolean).join(" · ");
+        return (
+          <li key={`${search.turnId}:${dish.restaurantId}:${dish.dishId}`}>
+            <div className="dish-choice">
+              <span className="menu-entry">
+                <strong>{dish.name}</strong>
+                <small><i className="sr-only"> · </i>{meta}</small>
+                <b><i className="sr-only"> · </i>₹{dish.priceRupees}</b>
+                {dish.etaMinutes != null && (
+                  <small className="menu-eta"><i className="sr-only"> · </i><OrderIcon name="clock" size={13} />{dish.etaMinutes} min</small>
+                )}
+              </span>
+              {onAdd && (
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={disabled}
+                  aria-label={`Add ${dish.name} from ${dish.restaurantName} to cart`}
+                  onClick={() => onAdd(index)}
+                >
+                  <OrderIcon name="plus" size={15} />Add
+                </button>
               )}
-            </span>
-            {onAdd && (
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={disabled}
-                aria-label={`Add ${dish.name} from ${dish.restaurantName} to cart`}
-                onClick={() => onAdd(index)}
-              >
-                <OrderIcon name="plus" size={15} />Add
-              </button>
-            )}
-          </div>
-        </li>
-      ))}
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -300,7 +336,7 @@ function AccountSession({ onLogout }: { onLogout: () => void }) {
       {
         id: "welcome",
         role: "assistant",
-        text: `Hi${nextUser.name ? ` ${nextUser.name}` : ""}! I'm Genie. Your profile is set to ${nextUser.city}, ${nextUser.diet}${nextUser.allergens.length > 0 ? `, avoiding ${nextUser.allergens.join(", ")}` : ""}. What would you like to eat?`,
+        text: `Hi${nextUser.name ? ` ${nextUser.name}` : ""}! I'm Genie. Your profile is set to ${nextUser.city}, ${DIET_LABELS[nextUser.diet]}${nextUser.allergens.length > 0 ? `, avoiding ${nextUser.allergens.map(allergenLabel).join(", ")}` : ""}. What would you like to eat?`,
         toolEvents: [],
       },
     ]);
@@ -593,6 +629,7 @@ function AccountSession({ onLogout }: { onLogout: () => void }) {
   const chatDisabled = cartBusy !== null || health?.chat?.status === "unavailable";
   const items = cart?.items ?? [];
   const hasPreview = (preview && !previewExpired) || chatPreview;
+  const starterPrompts = profileStarterPrompts(user);
   const suggestions = editCandidates.length
     ? editCandidates.flatMap((id, i) => {
         const item = items.find(item => item.dishId === id);
@@ -600,10 +637,16 @@ function AccountSession({ onLogout }: { onLogout: () => void }) {
       })
     : [
         ...(budgetPrompt === "raise_limit" || budgetPrompt === "retry_add" ? ["Keep my cart"]
-          : [searchTurnId ? "Add the first one" : items.length ? "Browse more dishes" : SEARCH_PROMPT]),
+          : searchTurnId ? ["Add the first one"]
+          : items.length ? ["Browse more dishes"]
+          : starterPrompts),
         ...(items.some(item => item.quantity !== 2) ? ["Make it two"] : []),
         ...(items.length && !hasPreview ? ["Preview checkout"] : []),
       ].map(label => ({ label, message: label }));
+  const placeholderAvoid = user.allergens.length > 0
+    ? `, no ${user.allergens.map(allergenLabel).join(", ").toLowerCase()}`
+    : "";
+  const placeholderDiet = DIET_LABELS[user.diet].toLowerCase();
 
   return (
     <div className="app-shell" ref={shellRef}>
@@ -756,7 +799,7 @@ function AccountSession({ onLogout }: { onLogout: () => void }) {
               placeholder={
                 health?.chat?.status === "unavailable"
                   ? "AI chat is currently unavailable"
-                  : "Ask Genie for spicy veg under ₹300, no peanuts..."
+                  : `Ask Genie for spicy ${placeholderDiet} food${placeholderAvoid}...`
               }
               disabled={chatDisabled}
             />

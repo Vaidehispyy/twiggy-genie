@@ -178,7 +178,16 @@ export function createTwiggyMcpServer(deps: TwiggyMcpDeps): McpServer {
         diet: z
           .enum(DIET_VALUES)
           .optional()
-          .describe("Diet filter: veg, jain, eggetarian, or nonveg (defaults to user profile diet)."),
+          .describe("Diet safety ceiling: veg, jain, eggetarian, or nonveg (defaults to user profile diet)."),
+        requestedVegType: z
+          .enum(["veg", "egg", "nonveg"])
+          .optional()
+          .describe("Optional specific dish type requested (e.g. 'nonveg' when a non-veg user explicitly asks for non-vegetarian food). Never bypasses the user's diet safety ceiling."),
+        dishQuery: z.string().min(1).optional().describe("Optional dish name keyword (e.g. 'chicken', 'paneer biryani')."),
+        preferCheaper: z.boolean().optional().describe("Rank lower-priced dishes first when user asks for affordable food."),
+        preferFaster: z.boolean().optional().describe("Rank faster-arriving dishes first when user asks for quick food."),
+        preferSpicy: z.boolean().optional().describe("Rank spicier dishes first when user asks for spicy food."),
+        preferMild: z.boolean().optional().describe("Rank milder dishes first when user asks for less spicy food."),
         excludeAllergens: z
           .array(z.string().min(1))
           .optional()
@@ -199,6 +208,23 @@ export function createTwiggyMcpServer(deps: TwiggyMcpDeps): McpServer {
           preference: z.enum(["maxEtaMinutes", "maxPriceRupees"]),
           value: z.number().positive(),
           dishId: z.string(),
+        }).optional(),
+        zeroResultReason: z.object({
+          code: z.enum([
+            "diet_conflict",
+            "closed_restaurants",
+            "cuisine_unavailable",
+            "dish_not_found",
+            "allergens",
+            "spice",
+            "price",
+            "eta",
+            "no_matches",
+          ]),
+          message: z.string(),
+          availableCuisines: z.array(z.string()).optional(),
+          blockedByAllergensCount: z.number().int().nonnegative().optional(),
+          blockedBySpiceCount: z.number().int().nonnegative().optional(),
         }).optional(),
         locationSource: z.enum(["user_coordinates", "city_centroid", "none"]),
         restaurants: z.array(
@@ -236,6 +262,12 @@ export function createTwiggyMcpServer(deps: TwiggyMcpDeps): McpServer {
           minRating: args.minRating,
           maxPricePaise,
           diet: searchDiet(cart?.diet ?? user.diet, args.diet),
+          requestedVegType: args.requestedVegType,
+          dishQuery: args.dishQuery,
+          preferCheaper: args.preferCheaper,
+          preferFaster: args.preferFaster,
+          preferSpicy: args.preferSpicy,
+          preferMild: args.preferMild,
           excludeAllergens: normalizeAllergens([...(cart?.excludeAllergens ?? user.allergens), ...(args.excludeAllergens ?? [])]),
           minSpiceLevel: args.minSpiceLevel,
           maxSpiceLevel: args.maxSpiceLevel,
@@ -247,6 +279,7 @@ export function createTwiggyMcpServer(deps: TwiggyMcpDeps): McpServer {
         });
         return okResult({
           nearMatch: cart ? undefined : result.nearMatch,
+          zeroResultReason: cart ? undefined : result.zeroResultReason,
           locationSource: result.locationSource,
           restaurants: cart ? result.restaurants
             .map(r => ({ ...r, matchingDishes: r.matchingDishes.filter(d => !cart.items.some(i => i.dishId === d.dishId)) }))

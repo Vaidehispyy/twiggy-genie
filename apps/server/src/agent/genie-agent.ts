@@ -6,6 +6,7 @@ import type { CartItemView, CartView } from "../commerce/cart-service.js";
 import type { MenuDishView, NearMatch } from "../commerce/service.js";
 import { budgetCapPaise, normalizeAllergens } from "../domain/constants.js";
 import { checkDishAllergens, isDishAllowedForDiet, searchDiet } from "../domain/guardrails.js";
+import { parseSearchIntent } from "../domain/search-intent.js";
 import type { DiscoveredMcpTool, ModelPlanner, PlannedToolCall, PlannerAction, PlannerStepInput } from "./gemini-planner.js";
 import {
   type AgentSessionState,
@@ -66,7 +67,12 @@ function toolPayload(result: ToolResult): Record<string, unknown> | null {
   }
 }
 
-function extractShownOptions(payload: Record<string, unknown>, requestedDish?: string, restaurant?: string): ShownDishOption[] {
+function extractShownOptions(
+  payload: Record<string, unknown>,
+  requestedDish?: string,
+  restaurant?: string,
+  prefs?: { preferCheaper?: boolean; preferFaster?: boolean; preferSpicy?: boolean; preferMild?: boolean; hasEta?: boolean },
+): ShownDishOption[] {
   const restaurants = Array.isArray(payload.restaurants) ? payload.restaurants : [];
   const options: ShownDishOption[] = [];
   for (const r of restaurants) {
@@ -93,30 +99,59 @@ function extractShownOptions(payload: Record<string, unknown>, requestedDish?: s
         name: dish.name,
         priceRupees: dish.priceRupees,
         vegType: String(dish.vegType ?? ""),
+        jainFriendly: dish.jainFriendly === true,
         spiceLevel: Number(dish.spiceLevel ?? 0),
         etaMinutes: typeof dish.etaMinutes === "number" ? dish.etaMinutes : null,
+        rating: typeof ro.rating === "number" ? ro.rating : typeof dish.rating === "number" ? dish.rating : undefined,
       });
-      if (!restaurant && options.length === 3) return options;
     }
   }
-  // Prefer the exact menu entry, then show variants in the original ETA order.
-  if (restaurant) options.sort((a, b) =>
-    Number(b.name.toLowerCase() === requestedDish) - Number(a.name.toLowerCase() === requestedDish));
-  return options.slice(0, 3).map((option, i) => ({ ...option, index: i + 1 }));
+  if (restaurant) {
+    options.sort((a, b) =>
+      Number(b.name.toLowerCase() === requestedDish) - Number(a.name.toLowerCase() === requestedDish));
+  } else {
+    options.sort((a, b) => {
+      if (requestedDish) {
+        const aExact = a.name.toLowerCase().startsWith(requestedDish) ? 1 : 0;
+        const bExact = b.name.toLowerCase().startsWith(requestedDish) ? 1 : 0;
+        if (bExact !== aExact) return bExact - aExact;
+      }
+      if (prefs?.preferCheaper && a.priceRupees !== b.priceRupees) return a.priceRupees - b.priceRupees;
+      if (prefs?.preferFaster) {
+        const diff = (a.etaMinutes ?? Number.MAX_SAFE_INTEGER) - (b.etaMinutes ?? Number.MAX_SAFE_INTEGER);
+        if (diff !== 0) return diff;
+      }
+      if (prefs?.preferSpicy && !prefs.preferFaster && !prefs.hasEta) {
+        if (b.spiceLevel !== a.spiceLevel) return b.spiceLevel - a.spiceLevel;
+      }
+      if (prefs?.preferMild && !prefs.preferFaster && !prefs.hasEta) {
+        if (a.spiceLevel !== b.spiceLevel) return a.spiceLevel - b.spiceLevel;
+      }
+      return (
+        (a.etaMinutes ?? Number.MAX_SAFE_INTEGER) - (b.etaMinutes ?? Number.MAX_SAFE_INTEGER) ||
+        a.priceRupees - b.priceRupees ||
+        (b.rating ?? 0) - (a.rating ?? 0)
+      );
+    });
+  }
+  return options.slice(0, 5).map((option, i) => ({ ...option, index: i + 1 }));
 }
 
 function ordinalIndex(message: string): number | undefined {
-  const match = message.trim().match(/^(?:please\s+)?(?:add\s+)?(?:the\s+)?(?:option\s+#?)?(first|second|third|\d+)(?:\s+(?:one|dish|option|item))?(?:\s+to (?:my |the )?cart)?(?:\s+please)?[.!]?$/i);
+  const match = message.trim().match(/^(?:please\s+)?(?:add\s+)?(?:the\s+)?(?:option\s+#?)?(first|second|third|fourth|fifth|\d+)(?:\s+(?:one|dish|option|item))?(?:\s+to (?:my |the )?cart)?(?:\s+please)?[.!]?$/i);
   if (!match) return undefined;
   const ordinal = match[1].toLowerCase();
-  return /^\d+$/.test(ordinal) ? Number(ordinal) - 1 : ["first", "second", "third"].indexOf(ordinal);
+  return /^\d+$/.test(ordinal) ? Number(ordinal) - 1 : ["first", "second", "third", "fourth", "fifth"].indexOf(ordinal);
 }
 
-function searchQuestion(match?: NearMatch): string {
-  if (!match) return "No dishes matched. Which preference would you like to adjust: delivery time or price?";
-  return match.preference === "maxEtaMinutes"
-    ? `The quickest matching dish takes ${match.value} minutes. Would you like to include it?`
-    : `The lowest-priced matching dish costs ₹${match.value}. Would you like to include it?`;
+function searchQuestion(match?: NearMatch, reason?: { code?: string; message?: string }): string {
+  if (match) {
+    return match.preference === "maxEtaMinutes"
+      ? `The quickest matching dish takes ${match.value} minutes. Would you like to include it?`
+      : `The lowest-priced matching dish costs ₹${match.value}. Would you like to include it?`;
+  }
+  if (reason?.message) return reason.message;
+  return "No open dishes matched your current criteria. Which dish or cuisine would you like to try?";
 }
 
 function verifiedAdjustment(raw: unknown, filters: Record<string, unknown>): NearMatch | undefined {
@@ -132,7 +167,8 @@ function verifiedAdjustment(raw: unknown, filters: Record<string, unknown>): Nea
 function menuReply(options: ShownDishOption[]): string {
   return options.map(dish => {
     const eta = dish.etaMinutes === null ? "" : ` · ${dish.etaMinutes} min`;
-    return `${dish.index}. ${dish.name} — ${dish.restaurantName} · ₹${dish.priceRupees}${eta}`;
+    const dietLabel = dish.vegType === "nonveg" ? "Non-veg" : dish.vegType === "egg" ? "Egg" : dish.jainFriendly ? "Jain/Veg" : "Veg";
+    return `${dish.index}. ${dish.name} — ${dish.restaurantName} · ${dietLabel} · Spice ${dish.spiceLevel}/5 · ₹${dish.priceRupees}${eta}`;
   }).join("\n");
 }
 
@@ -217,31 +253,22 @@ export class GenieAgent {
     if (session.pendingCheckout && !answeringClarification && /^(?:ok(?:ay)?|sure|go ahead|yep|confirm)[.!]?$/i.test(message.trim())) {
       return this.buildResponse("Please reply “yes” to confirm the current checkout preview.", [], null, null, session);
     }
-    const browse = /^\s*(?:please\s+)?(?:find|search|show me|recommend|suggest|list)\b/i.test(message)
-      && !/\b(?:checkout|cart|basket|add|place|cancel|track)\b/i.test(message);
+    const intent = parseSearchIntent(message, user);
+    const browse = intent.isSearchRequest;
     const pendingSearch = session.pendingClarification?.kind === "adjust_search" ? session.pendingClarification : null;
     const acceptingSearch = pendingSearch && userSaidYes;
     const originalSearch = session.activeSearch;
-    const biryani = message.match(/\b(chicken|paneer|mutton|veg)\s+biryanis?\b/i);
     const namedMenu = message.trim().match(/^find ([\w ()-]+?) from ([\w &'-]+?)[.!]?$/i);
-    // A request for a restaurant's recommendations isn't permission to
-    // substitute a different restaurant or add an unspecified dish.
-    const restaurantOnly = message.trim().match(
-      /^(?:please\s+)?(?:order|show me (?:options|dishes)|recommend something) from ([\w &'-]+?)(?:,\s*(?:whatever|anything|something) they recommend)?[.!?]?$/i,
-    );
-    const requestedRestaurant = namedMenu?.[2] ?? restaurantOnly?.[1];
-    const requestedDish = namedMenu ? namedMenu[1].toLowerCase() : biryani ? `${biryani[1].toLowerCase()} biryani` : undefined;
+    const requestedRestaurant = intent.requestedRestaurant;
+    const requestedDish = namedMenu ? namedMenu[1].toLowerCase() : intent.dishQuery;
     // Explicit user wording survives a planner that omits an exclusion or rounds a limit.
-    const excluded = Array.from(message.matchAll(
-      /\b(?:no|without|avoid|allergic to)\s+(peanuts?|egg|shellfish|dairy|gluten|soy|tree nuts?)\b/gi,
-    ));
-    const exclusions = excluded.map(match => match[1].toLowerCase().replace(/^tree nuts?$/, "tree_nut"));
-    const eta = message.match(/\b(?:within|in|under)\s+(\d+)\s*min(?:ute)?s?\b/i);
+    const exclusions = intent.excludeAllergens;
+    const eta = intent.maxEtaMinutes !== undefined ? [String(intent.maxEtaMinutes), String(intent.maxEtaMinutes)] : null;
     const amountText = message.replace(/(\d),(?=\d{3}\b)/g, "$1");
-    const price = amountText.match(
-      /\b(under|below|less than|up to|at most|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d|\s*(?:min(?:ute)?s?|hours?|km)\b)/i,
-    );
-    const exclusive = !!price && /^(under|below|less than)$/i.test(price[1]);
+    const price = intent.maxPriceRupees !== undefined
+      ? [intent.budgetExclusive ? "under" : "up to", intent.budgetExclusive ? "under" : "up to", String(intent.maxPriceRupees)]
+      : null;
+    const exclusive = intent.budgetExclusive === true;
     const raise = amountText.trim().match(/^raise (?:(?:this order['’]s|my order['’]s|the order|the|my) )?(?:limit|budget) to (?:₹\s*|rs\.?\s*)?(\d+(?:\.\d{1,2})?)[.!]?$/i);
     const rejected = session.rejectedAdd;
     const recheck = message.trim() === "Check updated total";
@@ -418,15 +445,10 @@ export class GenieAgent {
               finalReply = menuReply(search.choices);
               break;
             }
-            // Only fall back when the normal search filters below account for
-            // the entire request. Never guess at an unknown restriction or retry a write.
+            // Only fall back when deterministic intent extraction accounts for the whole request.
+            // Never guess at an unknown restriction (e.g. "without mustard") or retry a write.
             if (!browse || turnResults.length || pendingSearch) throw err;
-            let remaining = message;
-            for (const match of [price, ...excluded, eta]) {
-              if (match) remaining = remaining.replace(match[0], " ");
-            }
-            if (eta) remaining = remaining.replace(/\barriving\b/i, " ");
-            if (!/^\s*(?:find|search for|show me|suggest|recommend|list)\s+(?:spicy\s+)?(?:(?:vegetarian|veg|jain)\s+)?(?:food|meals?|dishes|options)[\s,.!?]*$/i.test(remaining)) {
+            if (/\b(?:without|no|avoid|allergic to)\s+(?!(?:peanuts?|groundnuts?|eggs?|shellfish|dairy|gluten|soy(?:a)?|tree\s*nuts?)\b)[a-z]+/i.test(message)) {
               throw err;
             }
             action = { type: "tool_calls", calls: [{ name: "search_restaurants", args: {} }] };
@@ -483,53 +505,120 @@ export class GenieAgent {
               finalReply = "A newer search replaced these results.";
               break planning;
             }
+            const rawSearchArgs = { ...args };
+            const isBareTestSearch = /^search[.!]?$/i.test(message.trim());
+            const preserveInherited = isBareTestSearch || cheaper || browseCart || acceptingSearch || Boolean(previous);
             session.searchTurnNumber = turnNumber;
             session.searchTurnId = searchId;
             session.lastShownOptions = [];
             session.activeSearch = null;
             if (!cheaper) session.rejectedAdd = null;
             if (!cheaper && !browseCart) delete args.fitCart;
-            // Cuisine is exact-match in the catalogue. Apply an explicit category
-            // even when the planner omits it or supplies a singular label.
-            if (/\bdesserts?\b/i.test(message)) args.cuisine = "Desserts";
-            if (biryani) args.cuisine = "Biryani";
-            if (/\bjain\b/i.test(message)) {
-              args.diet = "jain";
-              if (typeof args.cuisine === "string" && /^(?:jain|light|lunch|vegetarian)$/i.test(args.cuisine)) delete args.cuisine;
+
+            // ALWAYS enforce explicit-only cuisines — NEVER let the LLM invent "North Indian"
+            // or any other cuisine when the user did not request one.
+            if (intent.cuisine) {
+              args.cuisine = intent.cuisine;
+            } else if (!preserveInherited) {
+              delete args.cuisine;
+            } else if (typeof args.cuisine === "string" &&
+                /^(?:veg(?:etarian)?|non[- ]?veg(?:etarian)?|jain|light|lunch|spicy|mild|all|any|indian|food)$/i.test(args.cuisine.trim())) {
+              delete args.cuisine;
             }
-            if (browse && !previous) {
-              // Do not mistake "vegetarian" or "spicy" for a cuisine, or invent a location.
-              const generalFood = /^\s*(?:please\s+)?(?:find|search(?: for)?|show me|recommend|suggest|list)\s+(?:(?:some|any|spicy|veg(?:etarian)?|non[- ]?veg|jain|mild)\s+)*(?:food|meals?|dishes|options)\b/i.test(message) &&
-                !/\b(?:indian|chinese|biryanis?|street food|healthy|desserts?|seafood|cuisine)\b/i.test(message);
-              if (typeof args.cuisine === "string" && (generalFood ||
-                  /^(?:veg(?:etarian)?|spicy|all|any|indian|food)$/i.test(args.cuisine.trim()))) {
-                delete args.cuisine;
-              }
-              if (!/\b(?:lat|latitude|coordinates)\b/i.test(message)) {
-                delete args.lat;
-                delete args.lng;
-              }
-              const spice = message.match(/\bspice level\s*(?:of\s*)?([0-5])\b/i);
-              if (spice) args.minSpiceLevel = Number(spice[1]);
-              else if (/\bspicy\b/i.test(message) && !/\b(?:not|less|very|extra|more|mildly)\s+spicy\b/i.test(message)) {
-                args.minSpiceLevel = 3;
-                delete args.maxSpiceLevel;
-              }
-              if (eta) args.maxEtaMinutes = Number(eta[1]);
-              if (/\b(?:veg|vegetarian)\b/i.test(message) && !/\bnon[- ]?veg/i.test(message)) args.diet = "veg";
+
+            // Never invent coordinates, rating floor, delivery cap, or price cap unless requested.
+            if (!/\b(?:lat|latitude|coordinates)\b/i.test(message)) {
+              delete args.lat;
+              delete args.lng;
             }
+            if (!/\brating|rated\s+(?:at least|\d)|stars?\b/i.test(message) && !preserveInherited && browse) {
+              delete args.minRating;
+            }
+            if (!eta && !preserveInherited && browse) {
+              delete args.maxEtaMinutes;
+            } else if (eta) {
+              args.maxEtaMinutes = Number(eta[1]);
+            }
+
+            // Spice preference extraction (supports "spicy", "something hot", "less spicy", "mild", "spice level N").
+            if (intent.minSpiceLevel !== undefined) {
+              args.minSpiceLevel = intent.minSpiceLevel;
+              delete args.maxSpiceLevel;
+            } else if (intent.maxSpiceLevel !== undefined) {
+              args.maxSpiceLevel = intent.maxSpiceLevel;
+              delete args.minSpiceLevel;
+            } else if (!preserveInherited && browse) {
+              delete args.minSpiceLevel;
+              delete args.maxSpiceLevel;
+            }
+
+            // Dish query & ranking hints (do not invent a dish name unless user asked for one).
+            if (requestedDish && !namedMenu) {
+              args.dishQuery = requestedDish;
+            } else if (namedMenu) {
+              args.dishQuery = namedMenu[1].toLowerCase().trim();
+            } else if (!preserveInherited) {
+              delete args.dishQuery;
+            }
+            if (intent.preferCheaper) args.preferCheaper = true;
+            if (intent.preferFaster) args.preferFaster = true;
+            if (intent.preferSpicy) args.preferSpicy = true;
+            if (intent.preferMild) args.preferMild = true;
+
+            // Distinguish dietary permission (profile ceiling) from requested food type.
+            if (intent.requestedVegType) {
+              args.requestedVegType = intent.requestedVegType;
+            } else if (!preserveInherited) {
+              delete args.requestedVegType;
+            }
+            if (/\bjain\b/i.test(message)) args.diet = "jain";
+            else if (/\b(?:veg|vegetarian)\b/i.test(message) && !/\bnon[\s-]?veg/i.test(message)) args.diet = "veg";
+
             if (acceptingSearch && pendingSearch.adjustment?.preference === "maxPriceRupees") {
               delete args.budgetExclusive;
             } else if (price) {
               args.maxPriceRupees = Number(price[2]);
               args.budgetExclusive = exclusive;
+            } else if (browse && !preserveInherited) {
+              delete args.maxPriceRupees;
+              delete args.budgetExclusive;
             }
+
             args.city ??= user.city;
             args.diet = searchDiet(searchDiet(user.diet, previous?.diet), args.diet);
             const prior = Array.isArray(previous?.excludeAllergens) ? previous.excludeAllergens : [];
             const extra = Array.isArray(call.args.excludeAllergens) ? call.args.excludeAllergens : [];
             args.excludeAllergens = normalizeAllergens([...user.allergens, ...prior, ...extra, ...exclusions]);
             session.pendingClarification = null;
+
+            // Sanitized structured trace log (filter parameters only; never tokens/credentials).
+            console.info("[search-intent]", JSON.stringify({
+              raw: {
+                city: rawSearchArgs.city ?? null,
+                cuisine: rawSearchArgs.cuisine ?? null,
+                diet: rawSearchArgs.diet ?? null,
+                requestedVegType: rawSearchArgs.requestedVegType ?? null,
+                minSpiceLevel: rawSearchArgs.minSpiceLevel ?? null,
+                maxSpiceLevel: rawSearchArgs.maxSpiceLevel ?? null,
+                maxPriceRupees: rawSearchArgs.maxPriceRupees ?? null,
+                maxEtaMinutes: rawSearchArgs.maxEtaMinutes ?? null,
+                minRating: rawSearchArgs.minRating ?? null,
+              },
+              normalized: {
+                city: args.city ?? null,
+                cuisine: args.cuisine ?? null,
+                diet: args.diet ?? null,
+                requestedVegType: args.requestedVegType ?? null,
+                dishQuery: args.dishQuery ?? null,
+                minSpiceLevel: args.minSpiceLevel ?? null,
+                maxSpiceLevel: args.maxSpiceLevel ?? null,
+                maxPriceRupees: args.maxPriceRupees ?? null,
+                budgetExclusive: args.budgetExclusive ?? null,
+                maxEtaMinutes: args.maxEtaMinutes ?? null,
+                minRating: args.minRating ?? null,
+                excludeAllergens: args.excludeAllergens,
+              },
+            }));
           }
 
           // A planner-selected ID must carry the same constraints as a numbered choice.
@@ -638,15 +727,24 @@ export class GenieAgent {
               finalReply = "A newer search replaced these results.";
               break planning;
             }
-            session.lastShownOptions = extractShownOptions(payload, requestedDish, requestedRestaurant);
+            session.lastShownOptions = extractShownOptions(payload, requestedDish, requestedRestaurant, {
+              preferCheaper: Boolean(args.preferCheaper),
+              preferFaster: Boolean(args.preferFaster),
+              preferSpicy: Boolean(args.preferSpicy),
+              preferMild: Boolean(args.preferMild),
+              hasEta: typeof args.maxEtaMinutes === "number",
+            });
             session.activeSearch = args;
             event.search = { turnId: searchId, choices: session.lastShownOptions };
             if ((cheaper || browseCart) && !session.lastShownOptions.length) {
               event.search.question = "No other dish fits your remaining budget and filters.";
             } else if (!session.lastShownOptions.length) {
               const adjustment = requestedDish || requestedRestaurant ? undefined : verifiedAdjustment(payload.nearMatch, args);
+              const reason = payload.zeroResultReason as { code?: string; message?: string } | undefined;
               const question = requestedRestaurant
                 ? `No matching dishes were available from ${requestedRestaurant}. Which restaurant should I search next?`
+                : reason?.message
+                ? searchQuestion(adjustment, reason)
                 : requestedDish
                 ? `I couldn’t find ${requestedDish} matching your filters. What else would you like to search for?`
                 : searchQuestion(adjustment);

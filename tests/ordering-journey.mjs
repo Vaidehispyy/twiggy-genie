@@ -78,13 +78,14 @@ async function send(page, message, button) {
 
 async function checkMenu(page, result) {
   const choices = result.toolEvents.at(-1).search.choices;
-  assert.ok(choices.length > 0 && choices.length <= 3);
+  assert.ok(choices.length > 0 && choices.length <= 5);
   const bubble = page.locator(".msg-bubble.assistant").last();
   assert.equal(await bubble.locator("ol").count(), 1);
   assert.equal(await bubble.locator("p").count(), 0);
   assert.equal(await bubble.locator(".dish-choice button:enabled").count(), choices.length);
+  const dietLabel = d => d.vegType === "nonveg" ? "Non-veg" : d.vegType === "egg" ? "Egg" : d.jainFriendly ? "Jain" : d.vegType === "veg" ? "Veg" : null;
   const rows = await bubble.locator(".dish-choice span").allTextContents();
-  assert.deepEqual(rows, choices.map(d => `${d.name} · ${d.restaurantName} · ₹${d.priceRupees} · ${d.etaMinutes} min`));
+  assert.deepEqual(rows, choices.map(d => `${d.name} · ${[d.restaurantName, dietLabel(d), d.spiceLevel !== undefined ? `Spice ${d.spiceLevel}/5` : null].filter(Boolean).join(" · ")} · ₹${d.priceRupees} · ${d.etaMinutes} min`));
   assert.equal(new Set(choices.map(d => d.dishId)).size, choices.length);
   console.log(rows.map((row, i) => `${choices[i].dishId}: ${row}`));
   return choices[0];

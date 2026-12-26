@@ -365,7 +365,7 @@ test("restaurant recommendations never substitute a different kitchen or add by 
   assert.equal((await cartStore.getCart(user.id)).items.length, 0);
 });
 
-test("menu search shows only the first three MCP dishes without a second generation", async () => {
+test("menu search shows up to five MCP dishes without a second generation", async () => {
   const { token, user } = await makeEvalUser({
     city: "Mumbai", diet: "veg", allergens: ["egg", "shellfish"], budget: 300,
   });
@@ -396,12 +396,13 @@ test("menu search shows only the first three MCP dishes without a second generat
   assert.equal(result.toolEvents.length, 1);
   assert.match(result.toolEvents[0].summary, /4 matching/);
   assert.deepEqual(result.reply.split("\n"), [
-    "1. Chaat — Demo Cafe · ₹160 · 22 min",
-    "2. Dosa — Demo Cafe · ₹150",
-    "3. Idli — Demo Diner · ₹120 · 20 min",
+    "1. Idli — Demo Diner · Veg · Spice 0/5 · ₹120 · 20 min",
+    "2. Poha — Demo Diner · Veg · Spice 0/5 · ₹110 · 21 min",
+    "3. Chaat — Demo Cafe · Veg · Spice 0/5 · ₹160 · 22 min",
+    "4. Dosa — Demo Cafe · Veg · Spice 0/5 · ₹150",
   ]);
-  assert.deepEqual(sessions.getOrCreate(user.id).lastShownOptions.map(d => d.dishId), ["D4", "D2", "D3"]);
-  assert.deepEqual(result.toolEvents[0].search?.choices.map(d => d.dishId), ["D4", "D2", "D3"]);
+  assert.deepEqual(sessions.getOrCreate(user.id).lastShownOptions.map(d => d.dishId), ["D3", "D1", "D4", "D2"]);
+  assert.deepEqual(result.toolEvents[0].search?.choices.map(d => d.dishId), ["D3", "D1", "D4", "D2"]);
 });
 
 test("explicit dessert request survives an omitted cuisine and only exposes eligible dessert options", async () => {
@@ -473,7 +474,7 @@ test("simulated Gemini follow-up outage preserves real MCP results and the selec
   assert.equal(failedFollowUps, 1);
   assert.equal(result.searchFollowUpFailed, true);
   const search = result.toolEvents[0].search!;
-  assert.ok(search.choices.length > 0 && search.choices.length <= 3);
+  assert.ok(search.choices.length > 0 && search.choices.length <= 5);
   assert.equal(result.reply.split("\n").length, search.choices.length);
   assert.ok(result.reply.startsWith(`1. ${search.choices[0].name} — ${search.choices[0].restaurantName}`));
   assert.equal((await cartStore.getCart(user.id)).items.length, 0);
@@ -528,7 +529,7 @@ for (const scenario of [
   {
     name: "only nonvegetarian dishes", filters: { cuisine: "Biryani", minSpiceLevel: 5 },
     adjustment: undefined,
-    question: "No dishes matched. Which preference would you like to adjust: delivery time or price?",
+    question: "No safe dishes met that spice level right now. Would you like to see milder options instead?",
   },
 ]) {
   test(`zero matches: ${scenario.name}; yes cannot edit the cart or confirm a preview`, async () => {
@@ -634,7 +635,7 @@ for (const limit of [300, 272]) {
     const agent = new GenieAgent({
       sessions: new InMemorySessionStore(), mcpServerUrl: `${baseUrl}/mcp`,
       planner: new ScriptedPlanner(({ userMessage }) => {
-        assert.equal(userMessage, `Find street food under ₹${limit}`);
+        assert.equal(userMessage, `Find spicy street food under ₹${limit}, no peanuts, within 30 minutes`);
         return { type: "tool_calls", calls: [{ name: "search_restaurants", args: {
           cuisine: "Street Food", minSpiceLevel: 3, maxPriceRupees: limit,
           maxEtaMinutes: 30, excludeAllergens: ["peanut"],
@@ -642,7 +643,7 @@ for (const limit of [300, 272]) {
       }),
     });
     const send = (message: string) => agent.handleMessage({ user, bearerToken: token, message });
-    await send(`Find street food under ₹${limit}`);
+    await send(`Find spicy street food under ₹${limit}, no peanuts, within 30 minutes`);
     await send("Add option 1");
     const before = await cartStore.getCart(user.id);
     assert.deepEqual(before.items, [{ dishId: "D1238", quantity: 1 }]);
@@ -1220,4 +1221,85 @@ test("cart change discards pending checkout approval, and place_order timeout re
   assert.equal(recovered.lastOrder?.status, "PLACED");
   assert.match(recovered.reply, /recovered your existing order/i);
   assert.equal(checkoutStore.countOrdersForUser(user.id), 1);
+});
+
+test("strips hallucinated North Indian cuisine, ETA, rating, and price cap on 'Spicy non vegetarian foods'", async () => {
+  const { token, user } = await makeEvalUser({
+    city: "Mumbai",
+    diet: "nonveg",
+    allergens: ["soy"],
+    budget: 1000,
+  });
+  let receivedArgs: Record<string, unknown> | null = null;
+  const agent = new GenieAgent({
+    mcpServerUrl: `${baseUrl}/mcp`,
+    sessions: new InMemorySessionStore(),
+    planner: {
+      async nextStep() {
+        return {
+          type: "tool_calls",
+          calls: [{
+            name: "search_restaurants",
+            args: {
+              city: "Mumbai",
+              cuisine: "North Indian",
+              diet: "nonveg",
+              minSpiceLevel: 3,
+              minRating: 4.5,
+              maxEtaMinutes: 20,
+              maxPriceRupees: 400,
+            },
+          }],
+        };
+      },
+    },
+    callToolOverride: async (client, call) => {
+      if (call.name === "search_restaurants") receivedArgs = call.arguments;
+      const res = await client.callTool(call);
+      assert(!("toolResult" in res));
+      return res;
+    },
+  });
+
+  const search = await agent.handleMessage({ user, bearerToken: token, message: "Spicy non vegetarian foods" });
+  assert.ok(receivedArgs);
+  assert.equal((receivedArgs as Record<string, unknown>).cuisine, undefined);
+  assert.equal((receivedArgs as Record<string, unknown>).minRating, undefined);
+  assert.equal((receivedArgs as Record<string, unknown>).maxEtaMinutes, undefined);
+  assert.equal((receivedArgs as Record<string, unknown>).maxPriceRupees, undefined);
+  assert.equal((receivedArgs as Record<string, unknown>).requestedVegType, "nonveg");
+  assert.equal((receivedArgs as Record<string, unknown>).minSpiceLevel, 3);
+  assert.deepEqual((receivedArgs as Record<string, unknown>).excludeAllergens, ["soy"]);
+
+  const event = search.toolEvents.find((e) => e.search);
+  assert.ok(event?.search && event.search.choices.length === 5);
+  for (const choice of event.search.choices) {
+    assert.equal(choice.vegType, "nonveg");
+    assert.ok(choice.spiceLevel >= 3);
+  }
+  const firstDishId = event.search.choices[0].dishId;
+  assert.match(search.reply, /Non-veg/);
+  assert.match(search.reply, /Spice [3-5]\/5/);
+
+  // "Add option 1" and "Add the first one" resolve to the same dish ID.
+  const added1 = await agent.handleMessage({
+    user, bearerToken: token, message: "Add option 1", searchTurnId: search.searchTurnId,
+  });
+  assert.equal((added1.cart?.items as { dishId: string }[])[0].dishId, firstDishId);
+
+  const agent2 = new GenieAgent({
+    mcpServerUrl: `${baseUrl}/mcp`,
+    sessions: new InMemorySessionStore(),
+    planner: {
+      async nextStep() {
+        return { type: "tool_calls", calls: [{ name: "search_restaurants", args: { cuisine: "North Indian" } }] };
+      },
+    },
+  });
+  const user2 = await makeEvalUser({ city: "Mumbai", diet: "nonveg", allergens: ["soy"], budget: 1000 });
+  const search2 = await agent2.handleMessage({ user: user2.user, bearerToken: user2.token, message: "Spicy non vegetarian foods" });
+  const added2 = await agent2.handleMessage({
+    user: user2.user, bearerToken: user2.token, message: "Add the first one", searchTurnId: search2.searchTurnId,
+  });
+  assert.equal((added2.cart?.items as { dishId: string }[])[0].dishId, firstDishId);
 });

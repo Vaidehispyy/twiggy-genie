@@ -6,7 +6,7 @@ const { Pool } = pg;
 export const pool = config.databaseUrl
   ? new Pool({
       connectionString: config.databaseUrl,
-      connectionTimeoutMillis: 2000,
+      connectionTimeoutMillis: 10000,
     })
   : null;
 

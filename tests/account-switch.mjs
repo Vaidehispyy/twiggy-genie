@@ -23,7 +23,7 @@ const read = path => page.evaluate(async url => {
   const result = await fetch(url, {
     headers: { Authorization: `Bearer ${sessionStorage.getItem("twiggy_genie_token")}` },
   });
-  if (!result.ok) throw new Error();
+  if (!result.ok) throw new Error(`HTTP ${result.status}`);
   return result.json();
 }, `${api}/api/${path}`);
 let stage = "load";
@@ -77,8 +77,9 @@ try {
   });
   const choices = search.toolEvents.find(t => t.search).search.choices;
   assert.ok(choices.length);
+  const dietLabel = d => d.vegType === "nonveg" ? "Non-veg" : d.vegType === "egg" ? "Egg" : d.jainFriendly ? "Jain" : d.vegType === "veg" ? "Veg" : null;
   assert.deepEqual(await page.locator(".dish-choice span").allTextContents(),
-    choices.map(d => `${d.name} · ${d.restaurantName} · ₹${d.priceRupees} · ${d.etaMinutes} min`));
+    choices.map(d => `${d.name} · ${[d.restaurantName, dietLabel(d), d.spiceLevel !== undefined ? `Spice ${d.spiceLevel}/5` : null].filter(Boolean).join(" · ")} · ₹${d.priceRupees} · ${d.etaMinutes} min`));
   stage = "add";
   await chat(() => page.locator(".dish-choice button").first().click());
   const { cart } = await read("cart");
