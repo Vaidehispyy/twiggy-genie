@@ -1,4 +1,6 @@
+import pg from "pg";
 import { GeminiPlanner } from "./agent/gemini-planner.js";
+import { PgGenieAgent } from "./agent/pg-genie-agent.js";
 import { GenieAgent } from "./agent/genie-agent.js";
 import { InMemorySessionStore } from "./agent/session.js";
 import { createApp } from "./app.js";
@@ -15,17 +17,19 @@ import { checkDatabaseHealth, pool } from "./db.js";
 const catalogueStore = pool ? new PgCatalogueStore(pool) : null;
 const cartStore = pool ? new PgCartStore(pool) : null;
 const checkoutStore = pool ? new PgCheckoutStore(pool) : null;
-const sessionStore = new InMemorySessionStore();
 const clock = () => new Date();
 
-const genieAgent =
-  pool && config.geminiApiKey
-    ? new GenieAgent({
-        mcpServerUrl: config.mcpServerUrl,
-        planner: new GeminiPlanner(config.geminiApiKey, config.geminiModel),
-        sessions: sessionStore,
-      })
-    : null;
+const hosted = process.env.VERCEL === "1";
+const sessionPool = hosted && config.databaseUrl && config.geminiApiKey
+  ? new pg.Pool({ connectionString: config.databaseUrl, max: 3, connectionTimeoutMillis: 10000 })
+  : null;
+const agentConfig = pool && config.geminiApiKey ? {
+  mcpServerUrl: config.mcpServerUrl,
+  planner: new GeminiPlanner(config.geminiApiKey, config.geminiModel),
+} : null;
+const genieAgent = !agentConfig ? null : sessionPool
+  ? new PgGenieAgent(sessionPool, agentConfig)
+  : new GenieAgent({ ...agentConfig, sessions: new InMemorySessionStore() });
 
 const app = createApp({
   webOrigin: config.webOrigin,
@@ -41,17 +45,17 @@ const app = createApp({
   chatConfigured: Boolean(config.geminiApiKey),
 });
 
-const server = app.listen(config.port, () => {
-  console.log(`Twiggy Genie server listening on http://localhost:${config.port}`);
-});
+export default app;
 
-async function shutdown() {
-  server.close();
-  if (pool) {
-    await pool.end().catch(() => {});
+if (!hosted) {
+  const server = app.listen(config.port, () => {
+    console.log(`Twiggy Genie server listening on http://localhost:${config.port}`);
+  });
+  async function shutdown() {
+    server.close();
+    await pool?.end().catch(() => {});
+    process.exit(0);
   }
-  process.exit(0);
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
-
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);

@@ -1,9 +1,13 @@
-// Opt-in against the running local app. Creates isolated eval users and one test order.
+// Opt-in against the running app. Creates isolated eval users and one test order.
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const api = process.env.TWIGGY_RELEASE === "1" ? "http://localhost:4100" : "http://localhost:4000";
+const api = process.env.LIVE_API_URL
+  ? new URL(process.env.LIVE_API_URL).origin
+  : process.env.TWIGGY_RELEASE === "1" ? "http://localhost:4100" : "http://localhost:4000";
+if (process.env.LIVE_API_URL) assert.equal(new URL(api).protocol, "https:");
+console.log("Mixed cart MCP:", `${api}/mcp`);
 for (const limit of [980, 3000, 1000]) {
   const signup = await fetch(`${api}/api/eval/token`, {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -46,6 +50,9 @@ for (const limit of [980, 3000, 1000]) {
     assert.equal(cart.subtotalPaise, 98100);
     assert.equal(cart.revision, before.revision + 1);
     assert.equal((await call("place_order", { confirmationId: stale.confirmationId })).code, "NEW_PREVIEW_REQUIRED");
+    const history = await fetch(`${api}/api/orders`, { headers });
+    assert.equal(history.status, 200);
+    assert.deepEqual((await history.json()).orders, []);
     if (limit === 1000) {
       console.log("₹1,000 concurrent adds: one accepted, one rejected; ₹981 saved");
       continue;

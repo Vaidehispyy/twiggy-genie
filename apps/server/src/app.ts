@@ -153,7 +153,7 @@ export interface AppDependencies {
   commerceService?: CommerceService | null;
   cartService?: CartService | null;
   checkoutService?: CheckoutService | null;
-  genieAgent?: GenieAgent | null;
+  genieAgent?: Pick<GenieAgent, "handleMessage" | "onOrderLimitEdited"> | null;
   chatConfigured?: boolean;
 }
 
@@ -594,7 +594,7 @@ export function createApp(deps: AppDependencies) {
         expectedRevision: parsed.data.expectedRevision,
       });
       if (parsed.data.sessionId) {
-        deps.genieAgent?.onOrderLimitEdited(req.auth!.user.id, parsed.data.sessionId, cart.requestBudgetRupees);
+        await deps.genieAgent?.onOrderLimitEdited(req.auth!.user.id, parsed.data.sessionId, cart.requestBudgetRupees);
       }
       res.json({ cart });
     } catch (err) {

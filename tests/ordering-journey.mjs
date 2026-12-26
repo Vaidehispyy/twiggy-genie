@@ -9,6 +9,9 @@ const api = new URL(process.env.LIVE_API_URL || (process.env.TWIGGY_RELEASE === 
 if (process.env.LIVE_WEB_URL || process.env.LIVE_API_URL) {
   assert.ok(process.env.LIVE_WEB_URL && process.env.LIVE_API_URL, "Set both public origins");
   assert.deepEqual(process.argv.slice(2), ["judges"], "Only the judges journey supports public hosts");
+  assert.equal(new URL(web).protocol, "https:");
+  assert.equal(new URL(api).protocol, "https:");
+  console.log("Judges targets:", new URL(web).origin, api);
 }
 const meal = "Find spicy vegetarian food under ₹300, no peanuts, arriving within 30 minutes.";
 
@@ -676,6 +679,8 @@ try {
   const cases = process.argv.slice(2);
   for (const name of cases.length ? cases : ["purchase", "zero"]) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const origins = new Set();
+    page.on("request", request => origins.add(new URL(request.url()).origin));
     console.log(name, new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), "IST");
     await signup(page, ["budget", "budget-checkout", "limit-consent"].includes(name) ? 750 : undefined,
       name.startsWith("multi") ? "Bengaluru" : "Mumbai");
@@ -706,6 +711,10 @@ try {
         }
       }, name === "failed-search");
     } else throw new Error(`Unknown journey: ${name}`);
+    if (process.env.LIVE_WEB_URL) {
+      assert.deepEqual(origins, new Set([new URL(web).origin, api]));
+      console.log("Verified browser request origins:", ...origins);
+    }
     console.log(name, "PASS");
     await page.context().close();
   }
