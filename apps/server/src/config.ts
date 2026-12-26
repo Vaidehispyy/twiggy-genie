@@ -17,4 +17,8 @@ export const config = {
   port: parsePort(process.env.PORT, 4000),
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3001",
   databaseUrl: process.env.DATABASE_URL?.trim() || null,
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
+  geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+  mcpServerUrl:
+    process.env.MCP_SERVER_URL?.trim() || `http://127.0.0.1:${parsePort(process.env.PORT, 4000)}/mcp`,
 };

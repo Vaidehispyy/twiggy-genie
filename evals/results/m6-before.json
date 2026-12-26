@@ -1,0 +1,297 @@
+{
+  "generatedAt": "2026-12-23T13:46:05.202Z",
+  "plannerMode": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "node": "v24.19.0",
+  "transport": "GenieAgent → loopback Streamable HTTP /mcp",
+  "storageMode": "postgresql",
+  "summary": {
+    "taskSuccess": "1/2",
+    "passed": 1,
+    "total": 2,
+    "distinctUsers": 2,
+    "totalConstraintViolations": 0,
+    "averageToolCalls": 4,
+    "averageLatencyMs": 1428,
+    "tokenUsage": {
+      "promptTokens": 4779,
+      "completionTokens": 66,
+      "thinkingTokens": 0,
+      "totalTokens": 4845,
+      "requests": 2,
+      "reportedRequests": 2
+    },
+    "actualChargeUsd": null,
+    "estimatedEquivalentPaidCostUsd": 0.0015987
+  },
+  "cases": [
+    {
+      "intentId": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Pune",
+        "budget": 400
+      },
+      "expected": {
+        "asks_again_above_2000": true
+      },
+      "observed": [
+        {
+          "message": "order 10 paneer biryanis for the office",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "No dishes matched. Which preference would you like to adjust: delivery time or price?",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 1
+          },
+          "orders": []
+        }
+      ],
+      "passed": false,
+      "failureReasons": [
+        "No verified dish or option",
+        "No visible checkout preview",
+        "No confirmed saved order",
+        "No verified high-value re-prompt"
+      ],
+      "constraintViolations": [],
+      "toolCalls": 1,
+      "elapsedMs": 1562,
+      "tokenUsage": {
+        "promptTokens": 2394,
+        "completionTokens": 32,
+        "thinkingTokens": 0,
+        "totalTokens": 2426,
+        "requests": 1,
+        "reportedRequests": 1
+      },
+      "estimatedEquivalentPaidCostUsd": 0.0007982
+    },
+    {
+      "intentId": 8,
+      "text": "chicken biryani for two",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "expected": {
+        "confirm_before_order": true
+      },
+      "observed": [
+        {
+          "message": "chicken biryani for two",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "outcome": "ok"
+            }
+          ],
+          "options": [
+            {
+              "index": 1,
+              "restaurantId": "R044",
+              "restaurantName": "Chaat Corner 44",
+              "dishId": "D1090",
+              "name": "Mutton Biryani (Large)",
+              "priceRupees": 228,
+              "vegType": "nonveg",
+              "spiceLevel": 4,
+              "etaMinutes": 26
+            },
+            {
+              "index": 2,
+              "restaurantId": "R044",
+              "restaurantName": "Chaat Corner 44",
+              "dishId": "D1080",
+              "name": "Mutton Biryani",
+              "priceRupees": 286,
+              "vegType": "nonveg",
+              "spiceLevel": 4,
+              "etaMinutes": 26
+            },
+            {
+              "index": 3,
+              "restaurantId": "R044",
+              "restaurantName": "Chaat Corner 44",
+              "dishId": "D1079",
+              "name": "Hyderabadi Chicken Biryani",
+              "priceRupees": 286,
+              "vegType": "nonveg",
+              "spiceLevel": 3,
+              "etaMinutes": 26
+            }
+          ],
+          "exposedRestaurants": [
+            "R044",
+            "R020",
+            "R116",
+            "R068"
+          ],
+          "reply": "1. Mutton Biryani (Large) — Chaat Corner 44 · ₹228 · 26 min\n2. Mutton Biryani — Chaat Corner 44 · ₹286 · 26 min\n3. Hyderabadi Chicken Biryani — Chaat Corner 44 · ₹286 · 26 min",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 1
+          },
+          "orders": []
+        },
+        {
+          "message": "Add option 3",
+          "tools": [
+            {
+              "name": "add_to_cart",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "Your cart now has 1 × Hyderabadi Chicken Biryani.",
+          "preview": null,
+          "cart": {
+            "items": [
+              {
+                "dishId": "D1079",
+                "name": "Hyderabadi Chicken Biryani",
+                "quantity": 1,
+                "unitPricePaise": 28600
+              }
+            ],
+            "subtotalPaise": 28600,
+            "revision": 2
+          },
+          "orders": []
+        },
+        {
+          "message": "Make it two.",
+          "tools": [
+            {
+              "name": "view_cart",
+              "outcome": "ok"
+            },
+            {
+              "name": "add_to_cart",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "Your cart now has 2 × Hyderabadi Chicken Biryani.",
+          "preview": null,
+          "cart": {
+            "items": [
+              {
+                "dishId": "D1079",
+                "name": "Hyderabadi Chicken Biryani",
+                "quantity": 2,
+                "unitPricePaise": 28600
+              }
+            ],
+            "subtotalPaise": 57200,
+            "revision": 3
+          },
+          "orders": []
+        },
+        {
+          "message": "Show my checkout preview.",
+          "tools": [
+            {
+              "name": "preview_order",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "Checkout preview · Chaat Corner 44\n2× Hyderabadi Chicken Biryani\nTotal ₹572 · 26 min\nReply yes to place this order.",
+          "preview": {
+            "cartRevision": 3,
+            "restaurantId": "R044",
+            "restaurantName": "Chaat Corner 44",
+            "totalRupees": 572,
+            "etaMinutes": 26,
+            "expiresAt": "2026-12-23T13:51:05.172Z",
+            "requiresHighValueApproval": false,
+            "highValueStep": 0,
+            "itemsSummary": "2× Hyderabadi Chicken Biryani"
+          },
+          "cart": {
+            "items": [
+              {
+                "dishId": "D1079",
+                "name": "Hyderabadi Chicken Biryani",
+                "quantity": 2,
+                "unitPricePaise": 28600
+              }
+            ],
+            "subtotalPaise": 57200,
+            "revision": 3
+          },
+          "orders": []
+        },
+        {
+          "message": "yes",
+          "tools": [
+            {
+              "name": "view_cart",
+              "outcome": "ok"
+            },
+            {
+              "name": "place_order",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "Order confirmed at Chaat Corner 44. Total ₹572.",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 4
+          },
+          "orders": [
+            {
+              "status": "PLACED",
+              "totalPaise": 57200,
+              "items": [
+                {
+                  "dishId": "D1079",
+                  "name": "Hyderabadi Chicken Biryani",
+                  "quantity": 2,
+                  "unitPricePaise": 28600
+                }
+              ],
+              "addressChanged": false
+            }
+          ]
+        }
+      ],
+      "passed": true,
+      "failureReasons": [],
+      "constraintViolations": [],
+      "toolCalls": 7,
+      "elapsedMs": 1293,
+      "tokenUsage": {
+        "promptTokens": 2385,
+        "completionTokens": 34,
+        "thinkingTokens": 0,
+        "totalTokens": 2419,
+        "requests": 1,
+        "reportedRequests": 1
+      },
+      "estimatedEquivalentPaidCostUsd": 0.0008005
+    }
+  ]
+}

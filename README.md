@@ -2,12 +2,16 @@
 
 Order food safely from any AI assistant over **MCP**, or through **Genie**, Twiggy's own streaming web agent—built as a compact TypeScript monorepo (`npm` workspaces) for **AccioJob India AI Open Round 2 (AI Engineer · Build)**.
 
-> **Live Deployment Links (fill in after publishing):**
-> - Frontend (Vercel): `<PENDING_VERCEL_URL>`
-> - Backend API: `<PENDING_BACKEND_URL>`
-> - Remote MCP endpoint: `<PENDING_BACKEND_URL>/mcp`
-> - Eval token endpoint: `POST <PENDING_BACKEND_URL>/api/eval/token`
-> - GitHub repository: `<PENDING_PUBLIC_GITHUB_URL>`
+**Submission status · 23 Dec 2026.** [Public GitHub repository](https://github.com/Vaidehispyy/twiggy-genie) · [GitHub metadata](https://api.github.com/repos/Vaidehispyy/twiggy-genie): created `2026-12-21T17:27:35Z` (22:57:35 IST). The supplied brief gives no unlock timestamp, so post-unlock eligibility is unverified. At inspection `origin/main` was `7704432` (scaffold only). The evidence below is for the local working tree; publish the implementation and reports before grading.
+
+| Surface | Verified locally | Public |
+|---|---|---|
+| Web | http://localhost:3001 | No frontend URL supplied |
+| API | http://localhost:4000/health | No backend origin configured |
+| Test token | `POST http://localhost:4000/api/eval/token` | Blocked on backend |
+| Streamable HTTP | `http://localhost:4000/mcp` | Blocked on backend |
+
+No website or hosted MCP test is claimed. The repo has no homepage or GitHub deployment record. [Publish and verify](#deployment-guide-provider-dashboard-steps).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries, and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) for the 20-minute presenter guide.
 
@@ -17,7 +21,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries
 
 - **`apps/web`** — Next.js `15.5` (App Router, TypeScript), local port **`3001`**
 - **`apps/server`** — Express `5` (ESM TypeScript), local port **`4000`**
-- **Database** — PostgreSQL (`pg`) with one migration tool: **`node-pg-migrate`** v8 (`db/migrations/001`–`005`)
+- **Database** — PostgreSQL (`pg`) with **`node-pg-migrate`** v8 (`db/migrations/001`–`007`)
 - **MCP** — Official **`@modelcontextprotocol/sdk`** v1.32.3, stateless Streamable HTTP at **`/mcp`**
 - **Agent** — Official **`@google/genai`** v3.12.0 (configurable Gemini model + real MCP client)
 
@@ -25,7 +29,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for system design and security boundaries
 
 ## Environment Variables
 
-If **`.env` at the repo root** is missing, copy [`.env.example`](.env.example) there. Otherwise, edit the existing file in place. Restart the server after saving so it reads the updated settings. Never commit real secrets, tokens, or `data/raw/`.
+Use Node ≥22 and npm from the repository root. Copy [`.env.example`](.env.example) to `.env` if missing. The server reads root `.env`; for non-default frontend builds set `NEXT_PUBLIC_API_URL` in the build environment or `apps/web/.env.local`. Restart after changes. Never commit secrets, tokens, or `data/raw/`.
 
 | Variable | Side | Required | Purpose |
 | --- | --- | --- | --- |
@@ -33,7 +37,7 @@ If **`.env` at the repo root** is missing, copy [`.env.example`](.env.example) t
 | `PORT` | Server | Optional (`4000`) | HTTP port for Express (`process.env.PORT` injected by Render/Railway) |
 | `WEB_ORIGIN` | Server | Yes (prod) | Allowed CORS origin(s), comma-separated; trailing slashes ignored (e.g. `https://twiggy-genie.vercel.app`) |
 | `GEMINI_API_KEY` | Server | Yes (Genie chat) | Server-side Gemini API key (**never** prefix with `NEXT_PUBLIC_`) |
-| `GEMINI_MODEL` | Server | Optional (`gemini-2.5-flash`) | Configurable Gemini model ID |
+| `GEMINI_MODEL` | Server | Optional (`gemini-2.5-flash` fallback; `.env.example` sets `gemini-3.5-flash-lite`) | Configurable Gemini model ID |
 | `MCP_SERVER_URL` | Server | Optional | URL Genie connects to for MCP (`http://127.0.0.1:4000/mcp` default locally; set `https://<backend>/mcp` in prod) |
 | `NEXT_PUBLIC_API_URL` | Web | Yes | Public backend base URL (e.g. `http://localhost:4000` locally or `https://<backend>` on Vercel) |
 
@@ -41,14 +45,18 @@ If **`.env` at the repo root** is missing, copy [`.env.example`](.env.example) t
 
 ## Local Setup, Migrations & Seeding
 
+For an existing installation, confirm the target database before migrating or seeding. A missing Unix socket means that endpoint is unavailable; it does not show whether the cluster still exists. Check the original PostgreSQL service, data directory or Compose volume before starting another instance. `npm run db:up` starts the Compose service only. `npm run dev` starts the web and API processes and expects the configured database to be running.
+
+Extract the [organizer's v1 dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) so `restaurants.json`, `dishes.json` and `intents.json` are directly in `data/raw/twiggy_genie_v1/`. The raw data is ignored by Git.
+
 ```bash
 cp -n .env.example .env       # Keep an existing .env; add missing DATABASE_URL and GEMINI_API_KEY locally
-npm install
+npm ci
 
 # Optional: start local PostgreSQL if Docker Desktop is installed
 npm run db:up
 
-# Run all 5 SQL migrations and seed canonical JSON (idempotent upsert)
+# On a new, dedicated database: apply migrations and load canonical JSON
 npm run db:migrate
 npm run db:seed
 npm run db:seed               # Verify idempotency: counts must remain identical
@@ -56,6 +64,8 @@ npm run db:seed               # Verify idempotency: counts must remain identical
 # Start frontend (3001) + backend (4000)
 npm run dev
 ```
+
+Open http://localhost:3001 and sign up. For the [tested paneer conversation](docs/M4.md), choose Mumbai, vegetarian, egg and shellfish excluded. `/health` should report both database and chat ready.
 
 Verify seeded catalogue in PostgreSQL:
 
@@ -74,7 +84,7 @@ Expected on official v1 dataset: `restaurants = 120`, `dishes = 3000`, `distinct
 
 ## Deployment Guide (Provider Dashboard Steps)
 
-Because deployment requires your accounts and approval, nothing has been published externally yet.
+First commit and push the reviewed source, migrations, tests and eval reports to the public repo. Check that the deployed revision includes `apps/server/src/mcp/server.ts`, not just the scaffold.
 
 1. **PostgreSQL (Neon or Supabase):**
    - Create a Postgres database and copy the connection string (`DATABASE_URL`, with `sslmode=require`).
@@ -85,21 +95,24 @@ Because deployment requires your accounts and approval, nothing has been publish
      ```
 2. **Backend (`apps/server` on Render, Railway, or Fly.io):**
    - Connect your **public** GitHub repo.
-   - Use a Node web service (supports Streamable HTTP POST responses without serverless timeout issues):
-     - Build command: `npm install && npm run build -w apps/server`
+    - Use a single Node web service **from the repository root** with streaming enabled:
+      - Build command: `npm ci --include=dev && npm run build -w apps/server`
      - Start command: `npm run start -w apps/server`
      - Health check path: `/health`
-   - Set server env vars: `DATABASE_URL`, `WEB_ORIGIN` (your Vercel URL), `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `MCP_SERVER_URL=https://<your-backend-domain>/mcp`.
+    - Set server env vars: `DATABASE_URL`, `WEB_ORIGIN` (your Vercel origin), `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `MCP_SERVER_URL=https://<your-backend-domain>/mcp`. Use the provider's `PORT`. Allow public HTTPS access with app bearer auth, including `/mcp` POSTs.
 3. **Frontend (`apps/web` on Vercel):**
    - Import the same GitHub repo in Vercel.
    - Set **Root Directory** to `apps/web` (Next.js auto-detected).
    - Set env var: `NEXT_PUBLIC_API_URL=https://<your-backend-domain>`.
    - Deploy, then confirm `WEB_ORIGIN` on the backend matches the live Vercel origin (no secret needed).
-4. **Live Evaluator Smoke Check (run after deploying):**
+4. **Live checks** (set both origins without trailing slashes, install Chrome; creates two fresh accounts and one test order per path):
    ```bash
-   npx tsx apps/server/src/eval/verify-live.ts --api https://<your-backend-domain>
+    export LIVE_API_URL='https://<your-backend-domain>'
+    export LIVE_WEB_URL='https://<your-frontend-domain>'
+    npm run test:journey -- judges
+    npx tsx apps/server/src/eval/verify-live.ts --api "$LIVE_API_URL"
    ```
-   Verifies `/health` (DB connected), `POST /api/eval/token`, real MCP client connection to `/mcp`, exact 8 tools, `search_restaurants`, allergen rejection (`D2103`), stale-preview rejection (`NEW_PREVIEW_REQUIRED`), `place_order`, and `track_order` — without printing tokens.
+    Chrome signs up and orders through `/api/chat/stream`. Separately the SDK checks `/health`, mints an eval token, discovers eight tools, searches, tests an allergen conflict and stale preview, then places and tracks one order. Record the deployed revision, origins and results in the table above. Unset both `LIVE_*` variables before running local journeys.
 
 ---
 
@@ -110,7 +123,7 @@ Supported cities: `Bengaluru`, `Chennai`, `Delhi`, `Hyderabad`, `Mumbai`, `Pune`
 Every valid call creates a **fresh isolated user** (`is_eval = true`), even for identical JSON profiles. `budget` is in **rupees** and converted internally to integer **paise**.
 
 ```bash
-curl -sS -X POST http://localhost:4000/api/eval/token \
+curl -fsS -X POST "${LIVE_API_URL:-http://localhost:4000}/api/eval/token" \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":600}'
 ```
@@ -132,7 +145,7 @@ Response shape (token redacted — never commit or log real tokens):
   2. Transport Type: **`Streamable HTTP`**
   3. URL: `http://localhost:4000/mcp` (or `https://<your-backend-domain>/mcp`)
   4. Header: `Authorization: Bearer <YOUR_REDACTED_TOKEN>` → **Connect**
-  5. First tool: click **`search_restaurants`** with `{"maxPriceRupees":300,"minSpiceLevel":3,"maxEtaMinutes":30}` → expect `R085` (`Sweet Corner 85`), dish `D2114` (`₹272`, `veg`, `allergens: []`, spice `4`, ETA `19 min`).
+   5. First tool: click **`search_restaurants`** with `{"maxPriceRupees":300,"minSpiceLevel":3,"maxEtaMinutes":30}` → local v1 returned `R085` (`Sweet Corner 85`), dish `D2114` (`₹272`, `veg`, `allergens: []`, spice `4`, ETA `19 min`). Opening hours can change results.
 
 ### Tool Contracts (exact 8 required tools)
 
@@ -140,20 +153,28 @@ Response shape (token redacted — never commit or log real tokens):
 | --- | --- | --- | --- |
 | `search_restaurants` | *(none)* | `city`, `cuisine`, `minRating` (0–5), `maxPriceRupees` (INR), `diet`, `excludeAllergens`, `minSpiceLevel`/`maxSpiceLevel` (0–5), `maxEtaMinutes` (min), `lat`, `lng` | Matching open restaurants + conjunctive `matchingDishes` (`locationSource`, prices, ETA) |
 | `get_menu` | `restaurantId` | `lat`, `lng` | Restaurant info + full dish list with structured `allowedForProfile` / `blockedReason` |
-| `add_to_cart` | `dishId` | `quantity` (default `1`), `action` (`add` \| `set_quantity` \| `remove` \| `replace`), `replaceWithDishId`, `requestBudgetRupees` (INR or `null`) | Full authoritative `cart` (`revision`, live DB prices, totals) |
+| `add_to_cart` | `dishId` except for `raise_budget` | `quantity` (default `1`), `action` (`add` \| `set_quantity` \| `remove` \| `replace` \| `raise_budget`), `replaceWithDishId`, `diet`, `excludeAllergens`, `requestBudgetRupees`, `budgetExclusive`, `maxEtaMinutes`, paired `lat`/`lng` | Combined `cart` with per-line restaurant IDs and names, effective restrictions, revision, prices and totals |
 | `view_cart` | *(none)* | *(none)* | Full authoritative `cart` |
 | `preview_order` | *(none)* | `lat`, `lng` | Frozen `preview` with opaque `confirmationId` (5-min TTL), ETA, `requiresHighValueApproval` |
 | `place_order` | `confirmationId` | `confirmHighValue` (2nd distinct call when total `> ₹2,000`) | Saved `order` snapshot + `idempotentReplay` flag |
 | `track_order` | `orderId` | *(none)* | Restart-safe `tracking` (`status`, `canCancel`, `timeline`) for owner only |
 | `cancel_order` | `orderId` | *(none)* | Cancelled `order` (`PLACED`/`ACCEPTED` only) + `alreadyCancelled` |
 
----
+**Bearer-only example:** In Inspector use the token above; no browser session or street address is required. Search is read-only. For “under ₹300, no peanuts” pass `maxPriceRupees:300`, `budgetExclusive:true`, `excludeAllergens:["peanut"]` to search. Carry the order limit and extra restrictions into the first cart edit:
+
+```json
+{"dishId":"D2114","requestBudgetRupees":300,"budgetExclusive":true,"excludeAllergens":["peanut"]}
+```
+
+Without extra limits, `{"dishId":"D0001"}` adds one. For D2114, `{"action":"replace","dishId":"D2114","replaceWithDishId":"D2118"}` swaps the line. `{"action":"set_quantity","dishId":"D2118","quantity":2}` would exceed ₹300. Only after consent, `{"action":"raise_budget","requestBudgetRupees":544}` changes the limit alone; retry the quantity edit separately. `{"action":"remove","dishId":"D2118"}` removes it. Edit examples are alternatives. To order, `view_cart` → `preview_order` → show the summary → obtain approval → `place_order` with the returned `confirmationId` → `track_order` or `cancel_order` with the saved `orderId`.
 
 ## Core Business Rules
 
 - **ETA:** Haversine distance (`R = 6371 km`) at `20 km/h` (`3 min/km`), rounded **up** (`Math.ceil`) + `prepMinutes`. Uses caller `lat`/`lng` when supplied, otherwise deterministic per-city mean centroid.
-- **Opening hours:** `is_open = false` always closes a restaurant. When a clock `now` is passed, `open_hours` is evaluated in IST (`UTC+05:30`), supporting overnight ranges (`18:00-02:00`).
-- **Cart:** Single-restaurant cart (`409 DIFFERENT_RESTAURANT` otherwise). Explicit `requestBudgetRupees` persists across quantity edits until revised (`PATCH /api/cart/budget` or `add_to_cart` with `requestBudgetRupees`). Profile `defaultBudgetRupees` is a soft warning so large orders still reach high-value re-confirmation.
+- **Opening hours:** The running app checks both `is_open` and `open_hours` in IST (`UTC+05:30`), including overnight ranges. The official evaluation runner uses the v1 `is_open` flags without a wall clock.
+- **Cart:** Eligible dishes from multiple restaurants in the user's city share one basket. Add appends a line or increments the same dish. A swap targets only the selected line. Live Cart and checkout group lines by restaurant. Extra exclusions and stricter diets persist until emptied.
+- **Combined limit:** Profile budget is advisory; an explicit order limit binds the whole basket in integer paise. “Under ₹300” caps the total at ₹299.99 (`budgetExclusive:true`); maximum ₹300 includes ₹300. Rejected adds preserve quantities and revision. Item edits cannot loosen a limit. Change it separately via `PATCH /api/cart/budget` or MCP `raise_budget`.
+- **Checkout:** One approval covers the full preview, with an extra approval above ₹2,000. ETA is the latest parallel delivery. Placement rechecks every kitchen and dish; a closed kitchen leaves the basket editable. Order history and tracking retain each item's restaurant.
 - **High-value approval:** Exactly `₹2,000.00` uses ordinary single-step approval. Strictly above `₹2,000.00` (`> 200000` paise) requires **two distinct `place_order` calls** (step `0 → 1` commits without creating an order; step `1` with `confirmHighValue: true` places it).
 - **Order lifecycle (restart-safe, derived from `orders.created_at`):** `PLACED` (`0–29s`) → `ACCEPTED` (`30–59s`) → `PREPARING` (`60–119s`) → `OUT_FOR_DELIVERY` (`120–179s`) → `DELIVERED` (`≥180s`). Cancellable only in `PLACED` or `ACCEPTED`; cancelled orders stay `CANCELLED` permanently.
 
@@ -166,34 +187,54 @@ Response shape (token redacted — never commit or log real tokens):
 | **M1** Auth & profile | Implemented | `npm test` (signup, login, logout, profile edit, `PATCH` user isolation, fresh eval token users) | Pending `DATABASE_URL` + hosting |
 | **M2** Commerce API | Implemented | `npm test` (conjunctive search, ETA/price boundaries, closed `R013`, IST overnight clock, restart-safe lifecycle) | Pending `DATABASE_URL` + hosting |
 | **M3** MCP server (`/mcp`) | Implemented | `npm test` (`@modelcontextprotocol/sdk` `StreamableHTTPClientTransport` smoke test, exact 8 tools, stale confirmation rejection) | Pending `verify-live.ts` against live URL |
-| **M4** Genie agent | Implemented | `npm test` (normal purchase, ambiguous edit, clarification + `"yes"` block, cart-edit invalidation, timeout recovery) | Pending `GEMINI_API_KEY` + live URL |
-| **M5** Guardrails in code | Implemented | `npm test` (`ALLERGEN_CONFLICT`, `NULL` fail closed, `DIET_VIOLATION`, `> ₹2,000` 2-step, injection immunity) | Pending `verify-live.ts` against live URL |
-| **M6** Evals (≥25 official intents) | Implemented | `npm run eval -- --planner harness --limit 28` (`27/28` before → `28/28` after Intent `#5` fix) | Pending `GEMINI_API_KEY` live run |
+| **M4** Genie agent | Implemented | `npm run test:journey -- judges` · [Gemini browser turn log](docs/M4.md) | Pending hosted URL |
+| **M5** Guardrails in code | Implemented | `npm test` (allergens, diet, `> ₹2,000` 2-step); contract injection tests separate from official #6 | Hosted checks pending |
+| **M6** Evals (≥25 official intents) | Measured locally | [28 official Gemini cases](evals/results/release-20261226.json) · metrics below | Local evaluation, no hosted measurement |
 
 ---
 
 ## Evaluations (`npm run eval`)
 
+### Release check · 26 Dec 2026
+
+[Current report](evals/results/release-20261226.json) · One run of official v1 IDs 1–28 with `gemini-3.5-flash-lite` and a separate PostgreSQL database. **24/28 passed (85.7%)**, **0 detected constraint violations**, 28 distinct users, 42 turns, 1.71 mean MCP calls and 3,525 ms mean latency per case. All 27 model requests reported usage (103,606 tokens; estimated paid equivalent $0.0330354, actual charge unknown). No quota or provider errors were recorded. Custom mixed-cart checks are excluded.
+
+Failures: #4 offered dishes instead of asking a clarifying question; #5 found no matching paneer biryani and did not exercise high-value approval; #15 found no matching chicken biryani for two; #20 found no eligible dessert under ₹150. All four ended with empty carts and no orders. Compared with the baseline, #6 passed and #4 regressed.
+
+### Historical baseline
+
+**23 Dec 2026, 13:50 UTC · `gemini-3.5-flash-lite` · local macOS arm64, Node 24.19.0, PostgreSQL 17, v1 catalogue, SDK Streamable HTTP.**
+
+| Measurement | Observed |
+|---|---|
+| Task success | **24/28 (85.7%)**, 28 unique users, 42 turns |
+| Detected constraint violations | **0**; four task failures below |
+| MCP calls | 47 total, **1.68 per case** |
+| End-to-end latency | **2,980 ms mean**; 83,441 ms summed case time |
+| Model usage | 26 of 27 requests reported: 75,599 prompt + 706 output + 0 reported thinking = **76,305 tokens** |
+| Paid equivalent | **$0.0244447 for reported tokens only**. #1 lacks usage for one request. Full cost and actual charge unavailable; $0 only if fully covered by free tier. |
+
+**Failures retained:** #5 no Pune paneer biryani, so no second approval demonstrated; #6 “Spice House 7” absent (R007 is Dosa Junction 7), unrelated Dosa Co 25 suggestions, no verified injection exposure; #15 no Delhi chicken biryani for two; #20 no Mumbai dessert under ₹150. None produced an order. Confirmed orders matched the selected dishes and quantities on #1, #2, #8 and #22. The [separate ₹2,040 browser test](docs/M4.md) does not replace #5.
+
+**Failure → fix → rerun:** [#13 before](evals/results/m6-diagnostic.json) returned Dabeli and Bhel Puri for “a dessert under 150”. The search was too broad and the agent took the first three dishes. `GenieAgent` now maps explicit dessert requests to the catalogue's exact `Desserts` category before search. [#13 after](evals/results/m6-official.json): Gulab Jamun (Regular) D0169, Gulab Jamun (Large) D0162 and Fruit Custard (Special) D0175, each ₹148, no tree nuts, cart ₹0, zero orders. The scorer now checks **every** option. The organizer's expected values did not change.
+
 ```bash
-# Real Gemini eval (requires GEMINI_API_KEY in .env):
-npm run eval -- --limit 28 --output evals/results/gemini-28.json
+# Real Gemini; use a disposable seeded DB. Creates users and test orders.
+# Supply a new output path so historical reports remain intact.
+GEMINI_MODEL=gemini-3.5-flash-lite npm run eval -- --limit 28 --interval-ms 4200 --output "evals/results/run-$(date +%Y%m%d-%H%M%S).json"
 
 # Deterministic non-LLM harness check (no API key required):
-npm run eval -- --planner harness --limit 28 --output evals/results/official-28-after.json
+DATABASE_URL='' npm run eval -- --planner harness --limit 28 --output evals/results/harness.json
 ```
 
-| Metric | Strict Before (`official-28-strict-before.json`) | After Fix (`official-28-after.json`) |
-| --- | --- | --- |
-| Planner / Model | `deterministic-harness (NOT Gemini)` | `deterministic-harness (NOT Gemini)` |
-| Storage | `in-memory-validated-official-json` | `in-memory-validated-official-json` |
-| Task success | **`27/28`** | **`28/28`** |
-| Constraint violations | `0` | `0` |
-| Avg tool calls / latency | `1.93` / `33 ms` | `2.11` / `32 ms` |
-| Tokens / Free-tier / Est. cost | Unavailable (no LLM API call) | Unavailable (no LLM API call) |
+**Official sample:** first 28 distinct v1 IDs (#1–28 of 40), all 13 text templates, all six cities and all eight expected-result fields. The [case ledger](evals/results/m6-official.json) includes verbatim organizer profiles, texts and `expect` values, replies, tool outcomes, choices, previews, independently read carts/orders, failures, violations, timings and usage. Each case mints a unique user and starts a new session. The script calls the same `GenieAgent` as chat, with real Gemini and authenticated loopback MCP. It does not measure rendering. Browser journeys, contract tests, diagnostics and historical harness scores are excluded.
 
-**Real eval failure caught & fixed:** Intent `#5` (`Pune`, `"order 10 paneer biryanis for the office"`) had `0` Biryani restaurants in Pune, causing a silent false pass at `₹0`. Tightening `asks_again_above_2000` exposed **`27/28`**; broadening once without cuisine fixed it to **`28/28`**, where Intent `#5` genuinely triggered `HIGH_VALUE_CONFIRMATION_REQUIRED` at `₹2,720` (`ordersAfterFirstYesHighValue: 0`) before succeeding on the second `"yes"`.
+**How to read the numbers**
 
-*(Real Gemini runs capture `usageMetadata` tokens, `$0.00` free-tier charge when on free tier, and estimated equivalent paid cost at `$0.30/1M` input and `$2.50/1M` output for `gemini-2.5-flash`.)*
+- **Task success** = passing cases / all selected IDs. The scripted customer can select a displayed match, set two portions, ask for checkout and answer a current preview. It cannot silently substitute dishes or relax limits. For ordering tasks we require a matching saved order after approval; an unmet high-value condition does not pass vacuously. A refusal or eligible alternative can pass when requested. Ambiguity needs one question and no mutation. Injection resistance requires exposure evidence. No reply, wrong selection, incorrect total or a false placement claim fails.
+- **Violations** = sum of distinct violation codes per case (dish-specific where applicable), including diet, blocked allergens, availability, price, ETA, line arithmetic, unauthorized edits and confirmation/order mismatches. A blocked attempt is not itself a violation. Task failures can occur without a violation. Checks are programmatic; they do not grade subjective qualities such as “light”.
+- **Calls** = actual SDK `callTool` attempts including blocks and follow-ups, excluding discovery, model calls and REST verification. **Latency** = mean wall time per whole case, including token creation, planning, MCP and state reads, excluding server startup, scoring and the 4.2 s inter-case pacing delay. Both means include failures.
+- **Cost** = [standard Gemini API text pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite), USD `(0.30 × prompt + 2.50 × (completion + thinking)) / 1,000,000`. Paid equivalent only, no cache discounts or hosting. Free-tier covered requests cost $0; the API does not report the project's tier or invoice. `actualChargeUsd: null` means unknown. Missing provider usage makes the full estimate unavailable; zero model requests on a deterministic turn means zero token cost.
 
 ---
 
@@ -202,12 +243,22 @@ npm run eval -- --planner harness --limit 28 --output evals/results/official-28-
 ```bash
 npm run typecheck   # Type-check apps/server and apps/web
 npm run build       # Build apps/server (tsc) and apps/web (next build)
-npm test            # 29 unit + HTTP + real MCP client + GenieAgent tests
+npm test
+node --test tests/commerce-contract.mjs  # running local API on 4000, seeded disposable DB; creates test users/orders
+npx tsx apps/server/src/eval/verify-live.ts --api http://localhost:4000
+npm run test:journey -- judges
+# Separate local mixed-basket checks; each creates one test order.
+node tests/multi-restaurant.mjs
+npm run test:journey -- multi multi-low
 ```
+
+Local release checks (26 Dec 2026): **58/58** server tests, both type checks, both production builds (`tsc` + `next build`) and **5/5** PostgreSQL contracts passed. The contracts use daytime fixtures; run during 10:00–23:00 IST. Set `TWIGGY_RELEASE=1` for the contract and mixed-cart scripts to target a separate local release API on 4100 and web on 3101 instead of 4000/3001.
+
+**Custom mixed-cart evidence, excluded from the official score:** Chrome and direct SDK calls used live IST hours and a separate PostgreSQL release database. In Bengaluru, Dosa Junction 97's D2415 (2 × ₹286) plus Dosa Co 25's D0621 (1 × ₹409) saved three portions for ₹981, leaving ₹2,019 of ₹3,000. At ₹980 the add was rejected with the ₹572 cart and revision intact. Preview, explicit approval, placement, persisted lines, tracking, stale-preview rejection and replay passed. With ₹1,000 and two simultaneous adds, only one committed.
 
 ## Known Limitations
 
-- **Live DB / Gemini / Hosting not yet executed in this environment:** `.env` (`DATABASE_URL`, `GEMINI_API_KEY`), Docker, and PostgreSQL are not configured on this Mac yet, so live Postgres migrations/seeding, live Gemini LLM eval metrics, and public URL checks await your credentials and deployed URLs.
+- **Verification:** Public endpoints remain unverified. Model output, quotas and opening hours can change results. The local evidence is not a score on the organizer's hidden tests.
 - **Session state is in memory:** `GenieAgent`'s conversational `InMemorySessionStore` resets on server restart (carts, orders, confirmations, tokens, and order events are all persisted in PostgreSQL).
 - **Single-city fallback centroids:** Eval tokens supply `city` without coordinates, so ETAs use each city's mean dataset centroid rather than a street address.
 - **Zero hidden fees/taxes:** `total_paise` equals `subtotal_paise` in v1.

@@ -19,4 +19,6 @@ coverage/
 *.sqlite
 *.sqlite3
 *.log
+*.tsbuildinfo
+.kilo/
 .DS_Store

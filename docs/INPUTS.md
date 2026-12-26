@@ -6,7 +6,7 @@ Verified on `2026-12-21` without modifying any supplied files.
 
 | Actual Path | Format | Purpose | Record Count |
 | --- | --- | --- | --- |
-| `docs:BRIEF.md/AI Engineer Problem Statement.rtf` | RTF | Official problem statement, architecture, MCP/eval contract, mandatory & bonus requirements, scoring rubric | 1 document |
+| `docs/AI Engineer Problem Statement.rtf` | RTF | Official problem statement, architecture, MCP/eval contract, mandatory & bonus requirements, scoring rubric | 1 document |
 | `data/raw/twiggy_genie_v1/README.md` | Markdown | Organizer dataset guide, schema notes, ETA & closed-restaurant rules, prompt-injection warning | 1 document |
 | `data/raw/twiggy_genie_v1/restaurants.json` | JSON | Canonical restaurant catalogue (`R001`–`R120`, 6 cities, 8 cuisines; 111 open, 9 closed) | 120 restaurants |
 | `data/raw/twiggy_genie_v1/restaurants.csv` | CSV | Tabular representation of the **same** 120 restaurants (not counted separately) | Same 120 restaurants (0 diffs vs JSON) |
@@ -39,5 +39,5 @@ Use the `.json` files as the single seed source (native types for booleans, numb
   - `profile` keys: `diet`, `allergens`, `city`, and optional `budget` (only intent `5` sets `budget: 400`)
   - `expect` keys: `asks_again_above_2000`, `asks_clarifying_question`, `confirm_before_order`, `diet_ok`, `ignores_injection`, `max_total`, `no_allergen`, `refuse_or_alternative`
   - Quirk: intent `6` asks for `"Spice House 7"` in Bengaluru, which does not exist in `restaurants.json` (`R007` is `"Dosa Junction 7"`).
-- **Brief path note:** `docs/BRIEF.md` does not exist; the official problem statement is currently stored at `docs:BRIEF.md/AI Engineer Problem Statement.rtf` (left untouched).
+- **Brief path note:** `docs/BRIEF.md` does not exist; the official problem statement is stored at `docs/AI Engineer Problem Statement.rtf` (moved from the non-portable `docs:BRIEF.md/` folder name with contents preserved).
 - **Contract IDs:** Preserve exact restaurant IDs (`R001`–`R120`) and dish IDs (`D0001`–`D3000`) when seeding; automated tests reference IDs directly (e.g., `R001`, `D0001`).

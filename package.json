@@ -15,13 +15,18 @@
     "dev:server": "npm run dev -w apps/server",
     "build": "npm run build -w apps/server && npm run build -w apps/web",
     "typecheck": "npm run typecheck -w apps/server && npm run typecheck -w apps/web",
+    "test": "npm run test -w apps/server",
+    "test:journey": "node --import tsx tests/ordering-journey.mjs",
+    "eval": "tsx apps/server/src/eval/run-eval.ts",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:migrate": "npm run db:migrate -w apps/server",
-    "db:migrate:down": "npm run db:migrate:down -w apps/server"
+    "db:migrate:down": "npm run db:migrate:down -w apps/server",
+    "db:seed": "npm run db:seed -w apps/server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.8.2"
   }
 }

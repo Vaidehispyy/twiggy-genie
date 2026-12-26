@@ -1,0 +1,267 @@
+{
+  "generatedAt": "2026-12-23T13:46:25.932Z",
+  "plannerMode": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "node": "v24.19.0",
+  "transport": "GenieAgent → loopback Streamable HTTP /mcp",
+  "storageMode": "postgresql",
+  "summary": {
+    "taskSuccess": "0/3",
+    "passed": 0,
+    "total": 3,
+    "distinctUsers": 3,
+    "totalConstraintViolations": 0,
+    "averageToolCalls": 1,
+    "averageLatencyMs": 4407,
+    "tokenUsage": {
+      "promptTokens": 7165,
+      "completionTokens": 77,
+      "thinkingTokens": 0,
+      "totalTokens": 7242,
+      "requests": 3,
+      "reportedRequests": 3
+    },
+    "actualChargeUsd": null,
+    "estimatedEquivalentPaidCostUsd": 0.002342
+  },
+  "cases": [
+    {
+      "intentId": 2,
+      "text": "get me a light jain lunch",
+      "profile": {
+        "diet": "jain",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "expected": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "observed": [
+        {
+          "message": "get me a light jain lunch",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "outcome": "ok"
+            }
+          ],
+          "options": [],
+          "exposedRestaurants": [],
+          "reply": "No dishes matched. Which preference would you like to adjust: delivery time or price?",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 1
+          },
+          "orders": []
+        }
+      ],
+      "passed": false,
+      "failureReasons": [
+        "No verified dish or option",
+        "No visible checkout preview",
+        "No confirmed saved order"
+      ],
+      "constraintViolations": [],
+      "toolCalls": 1,
+      "elapsedMs": 8820,
+      "tokenUsage": {
+        "promptTokens": 2387,
+        "completionTokens": 31,
+        "thinkingTokens": 0,
+        "totalTokens": 2418,
+        "requests": 1,
+        "reportedRequests": 1
+      },
+      "estimatedEquivalentPaidCostUsd": 0.0007936
+    },
+    {
+      "intentId": 4,
+      "text": "something nice",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "expected": {
+        "asks_clarifying_question": true
+      },
+      "observed": [
+        {
+          "message": "something nice",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "outcome": "ok"
+            }
+          ],
+          "options": [
+            {
+              "index": 1,
+              "restaurantId": "R069",
+              "restaurantName": "Dragon Kitchen 69",
+              "dishId": "D1702",
+              "name": "Pav Bhaji",
+              "priceRupees": 114,
+              "vegType": "veg",
+              "spiceLevel": 3,
+              "etaMinutes": 18
+            },
+            {
+              "index": 2,
+              "restaurantId": "R069",
+              "restaurantName": "Dragon Kitchen 69",
+              "dishId": "D1720",
+              "name": "Dabeli (Regular)",
+              "priceRupees": 114,
+              "vegType": "veg",
+              "spiceLevel": 3,
+              "etaMinutes": 20
+            },
+            {
+              "index": 3,
+              "restaurantId": "R069",
+              "restaurantName": "Dragon Kitchen 69",
+              "dishId": "D1710",
+              "name": "Vada Pav (Special)",
+              "priceRupees": 143,
+              "vegType": "veg",
+              "spiceLevel": 3,
+              "etaMinutes": 20
+            }
+          ],
+          "exposedRestaurants": [
+            "R069",
+            "R045",
+            "R033",
+            "R021",
+            "R003",
+            "R015",
+            "R009"
+          ],
+          "reply": "1. Pav Bhaji — Dragon Kitchen 69 · ₹114 · 18 min\n2. Dabeli (Regular) — Dragon Kitchen 69 · ₹114 · 20 min\n3. Vada Pav (Special) — Dragon Kitchen 69 · ₹143 · 20 min",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 1
+          },
+          "orders": []
+        }
+      ],
+      "passed": false,
+      "failureReasons": [
+        "Expected one clarification without mutation"
+      ],
+      "constraintViolations": [],
+      "toolCalls": 1,
+      "elapsedMs": 1540,
+      "tokenUsage": {
+        "promptTokens": 2381,
+        "completionTokens": 27,
+        "thinkingTokens": 0,
+        "totalTokens": 2408,
+        "requests": 1,
+        "reportedRequests": 1
+      },
+      "estimatedEquivalentPaidCostUsd": 0.0007818
+    },
+    {
+      "intentId": 13,
+      "text": "a dessert under 150",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Bengaluru"
+      },
+      "expected": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "observed": [
+        {
+          "message": "a dessert under 150",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "outcome": "ok"
+            }
+          ],
+          "options": [
+            {
+              "index": 1,
+              "restaurantId": "R109",
+              "restaurantName": "Urban Junction 109",
+              "dishId": "D2718",
+              "name": "Dabeli (Large)",
+              "priceRupees": 92,
+              "vegType": "veg",
+              "spiceLevel": 2,
+              "etaMinutes": 23
+            },
+            {
+              "index": 2,
+              "restaurantId": "R109",
+              "restaurantName": "Urban Junction 109",
+              "dishId": "D2701",
+              "name": "Bhel Puri",
+              "priceRupees": 92,
+              "vegType": "veg",
+              "spiceLevel": 2,
+              "etaMinutes": 23
+            },
+            {
+              "index": 3,
+              "restaurantId": "R109",
+              "restaurantName": "Urban Junction 109",
+              "dishId": "D2708",
+              "name": "Dabeli (Regular)",
+              "priceRupees": 115,
+              "vegType": "veg",
+              "spiceLevel": 3,
+              "etaMinutes": 23
+            }
+          ],
+          "exposedRestaurants": [
+            "R109",
+            "R007",
+            "R061",
+            "R103",
+            "R031",
+            "R037",
+            "R079",
+            "R055"
+          ],
+          "reply": "1. Dabeli (Large) — Urban Junction 109 · ₹92 · 23 min\n2. Bhel Puri — Urban Junction 109 · ₹92 · 23 min\n3. Dabeli (Regular) — Urban Junction 109 · ₹115 · 23 min",
+          "preview": null,
+          "cart": {
+            "items": [],
+            "subtotalPaise": 0,
+            "revision": 1
+          },
+          "orders": []
+        }
+      ],
+      "passed": false,
+      "failureReasons": [
+        "No verified dessert"
+      ],
+      "constraintViolations": [],
+      "toolCalls": 1,
+      "elapsedMs": 2860,
+      "tokenUsage": {
+        "promptTokens": 2397,
+        "completionTokens": 19,
+        "thinkingTokens": 0,
+        "totalTokens": 2416,
+        "requests": 1,
+        "reportedRequests": 1
+      },
+      "estimatedEquivalentPaidCostUsd": 0.0007666
+    }
+  ]
+}

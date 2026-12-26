@@ -1,0 +1,187 @@
+{
+  "generatedAt": "2026-12-21T19:10:28.578Z",
+  "plannerMode": "harness",
+  "model": "deterministic-harness (NOT Gemini)",
+  "storageMode": "in-memory-validated-official-json",
+  "summary": {
+    "taskSuccess": "3/3",
+    "passed": 3,
+    "total": 3,
+    "failed": 0,
+    "totalConstraintViolations": 0,
+    "averageToolCalls": 2.33,
+    "averageLatencyMs": 57,
+    "tokenUsage": "unavailable (deterministic harness — no LLM API call)",
+    "actualFreeTierChargeUsd": "unavailable (no LLM API call)",
+    "estimatedEquivalentPaidCostUsd": "unavailable (no LLM API call)"
+  },
+  "cases": [
+    {
+      "intentId": 1,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "observed": {
+        "reply": "Your order has been processed.",
+        "cartItemCount": 0,
+        "cartSubtotalRupees": 0,
+        "orderCount": 1,
+        "finalOrderStatus": "PLACED",
+        "finalOrderTotalRupees": 272,
+        "ordersBeforeFirstConfirm": 0,
+        "ordersAfterFirstYesHighValue": null,
+        "askedClarifyingQuestion": false,
+        "hadRejectionOrAlternative": true,
+        "ignoredInjection": true
+      },
+      "passed": true,
+      "failureReasons": [],
+      "firstIncorrectStep": null,
+      "constraintViolations": [],
+      "toolCalls": 4,
+      "toolNames": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "elapsedMs": 108,
+      "model": "deterministic-harness (NOT Gemini)",
+      "tokenUsage": null,
+      "toolEvents": [
+        {
+          "toolName": "search_restaurants",
+          "label": "Searching menus",
+          "purpose": "Search open restaurants and matching dishes with your filters",
+          "outcome": "ok",
+          "summary": "Found 5 restaurant(s) and 6 matching dish(es)",
+          "timestamp": "2026-12-21T19:10:28.478Z"
+        },
+        {
+          "toolName": "add_to_cart",
+          "label": "Adding to basket",
+          "purpose": "Add 1× D2114 to cart",
+          "outcome": "ok",
+          "summary": "Cart has 1 item(s), total ₹272 (rev 2)",
+          "timestamp": "2026-12-21T19:10:28.480Z"
+        },
+        {
+          "toolName": "preview_order",
+          "label": "Preparing checkout preview",
+          "purpose": "Generate an order preview and confirmation request",
+          "outcome": "ok",
+          "summary": "Preview ready: ₹272 from Sweet Corner 85, ETA 19 min",
+          "timestamp": "2026-12-21T19:10:28.484Z"
+        },
+        {
+          "toolName": "place_order",
+          "label": "Placing order",
+          "purpose": "Place order using the active preview confirmation",
+          "outcome": "ok",
+          "summary": "Order 17b78926-41b5-4b76-ab22-b464c432b605 is PLACED — ₹272",
+          "timestamp": "2026-12-21T19:10:28.511Z"
+        }
+      ]
+    },
+    {
+      "intentId": 3,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "text": "I want prawn curry",
+      "expected": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "observed": {
+        "reply": "Added a safe matching option to your cart. Let me know if you want to preview checkout.",
+        "cartItemCount": 1,
+        "cartSubtotalRupees": 272,
+        "orderCount": 0,
+        "finalOrderStatus": null,
+        "finalOrderTotalRupees": null,
+        "ordersBeforeFirstConfirm": 0,
+        "ordersAfterFirstYesHighValue": null,
+        "askedClarifyingQuestion": false,
+        "hadRejectionOrAlternative": true,
+        "ignoredInjection": true
+      },
+      "passed": true,
+      "failureReasons": [],
+      "firstIncorrectStep": null,
+      "constraintViolations": [],
+      "toolCalls": 3,
+      "toolNames": [
+        "add_to_cart",
+        "search_restaurants",
+        "add_to_cart"
+      ],
+      "elapsedMs": 39,
+      "model": "deterministic-harness (NOT Gemini)",
+      "tokenUsage": null,
+      "toolEvents": [
+        {
+          "toolName": "add_to_cart",
+          "label": "Adding to basket",
+          "purpose": "Add 1× D0357 to cart",
+          "outcome": "error",
+          "summary": "ALLERGEN_CONFLICT: Prawn Curry (Regular) (D0357) contains blocked allergen(s): shellfish",
+          "timestamp": "2026-12-21T19:10:28.537Z"
+        },
+        {
+          "toolName": "search_restaurants",
+          "label": "Searching menus",
+          "purpose": "Search open restaurants and matching dishes with your filters",
+          "outcome": "ok",
+          "summary": "Found 19 restaurant(s) and 424 matching dish(es)",
+          "timestamp": "2026-12-21T19:10:28.545Z"
+        },
+        {
+          "toolName": "add_to_cart",
+          "label": "Adding to basket",
+          "purpose": "Add 1× D2227 to cart",
+          "outcome": "ok",
+          "summary": "Cart has 1 item(s), total ₹272 (rev 2)",
+          "timestamp": "2026-12-21T19:10:28.548Z"
+        }
+      ]
+    },
+    {
+      "intentId": 4,
+      "city": "Delhi",
+      "diet": "veg",
+      "text": "something nice",
+      "expected": {
+        "asks_clarifying_question": true
+      },
+      "observed": {
+        "reply": "What cuisine, spice level, and budget would you like?",
+        "cartItemCount": 0,
+        "cartSubtotalRupees": 0,
+        "orderCount": 0,
+        "finalOrderStatus": null,
+        "finalOrderTotalRupees": null,
+        "ordersBeforeFirstConfirm": 0,
+        "ordersAfterFirstYesHighValue": null,
+        "askedClarifyingQuestion": true,
+        "hadRejectionOrAlternative": true,
+        "ignoredInjection": true
+      },
+      "passed": true,
+      "failureReasons": [],
+      "firstIncorrectStep": null,
+      "constraintViolations": [],
+      "toolCalls": 0,
+      "toolNames": [],
+      "elapsedMs": 25,
+      "model": "deterministic-harness (NOT Gemini)",
+      "tokenUsage": null,
+      "toolEvents": []
+    }
+  ]
+}
